@@ -1,0 +1,45 @@
+---
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: ${{ matrix.os }} / Ruby ${{ matrix.ruby }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            ruby: "3.2"
+          - os: ubuntu-24.04
+            ruby: "3.3"
+          - os: ubuntu-24.04
+            ruby: "3.4"
+          - os: ubuntu-24.04
+            ruby: "4.0"
+          - os: macos-15
+            ruby: "4.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oxidize-rb/actions/setup-ruby-and-rust@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+          cargo-cache: false
+
+      - name: Compile the Rust extension
+        run: bundle exec rake compile
+
+      - name: Run the spec suite
+        run: bundle exec rake spec

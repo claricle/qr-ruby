@@ -1,0 +1,17 @@
+[package]
+name = "qr_ruby"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+authors = ["Ribose Inc. <open.source@ribose.com>"]
+license = "BSD-2-Clause"
+repository = "https://github.com/claricle/qr-ruby"
+description = "Ruby bindings for qr-core (QR Code model and encoder)"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+magnus = "0.9"
+# qr-core is not on crates.io yet: pin the exact qr-rs main revision.
+qr-core = { git = "https://github.com/claricle/qr-rs", rev = "27784a0aa984eccf21725efa6f771bc40721c857" }

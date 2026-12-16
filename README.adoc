@@ -1,0 +1,142 @@
+= claricle-qr
+
+Ruby bindings for the https://github.com/claricle/qr-rs[`qr-core`] QR Code
+(ISO/IEC 18004) encoder, via
+https://github.com/matsadler/magnus[magnus].
+
+== Installation
+
+[source,bash]
+----
+gem install claricle-qr
+----
+
+Or in a Gemfile:
+
+[source,ruby]
+----
+gem "claricle-qr"
+----
+
+The gem is named `claricle-qr`; the library is loaded with `require "qr"`
+(`require "claricle-qr"` works too).
+
+== Usage
+
+[source,ruby]
+----
+require "qr"
+
+code = Qr.make("HELLO WORLD", error: "m")
+code.version      # => 1
+code.width        # => 21
+code.height       # => 21
+code.mask         # => 0..7
+code.error_level  # => "M"
+code.kind         # => :qr
+code.quiet_zone   # => 4
+
+rows = code.matrix          # Array of rows, each an Array of booleans (true = dark)
+rows[0][0]                  # => true
+code.module(0, 0)           # => true (nil when out of bounds)
+code.dark?(0, 0)            # => true (false when out of bounds)
+code.modules                # flat Array<Boolean>, row-major
+code.to_ascii               # "#######...#.#...\n..."
+----
+
+`Qr::Code#matrix` returns the raw module grid as an Array of rows of
+booleans (`true` = dark module), without the quiet zone. `to_ascii` renders
+the same grid as text (`#` dark, `.` light), one line per row.
+
+=== Encoding options
+
+`Qr.make(text, error: "m", version: nil, mask: nil, eci: nil)`
+
+`error` is the error-correction level: `"L"`, `"M"`, `"Q"` or `"H"`
+(case-insensitive; a Symbol works too) and defaults to `"M"`. `version`
+fixes the symbol version (1-40; default: the smallest that fits), `mask`
+fixes the data mask (0-7; default: the lowest-penalty mask), and `eci`
+signals a character set with an ECI assignment number.
+
+[source,ruby]
+----
+code = Qr.make("https://example.org", error: "h", version: 4)
+----
+
+=== SVG and PNG projections
+
+[source,ruby]
+----
+svg = code.svg
+svg = code.svg(size_mm: 50, border: 4, dark: "#000000", light: "#ffffff", shape: :square)
+
+png = code.png                     # ASCII-8BIT String holding PNG bytes
+png = code.png(scale: 8, border: 2, dark: [0, 0, 0, 255], light: "#ffffffff")
+----
+
+`svg` options: `size_mm` (default `32.0`), `border` (quiet zone in modules;
+defaults to the symbol's quiet zone: 4 for QR, 2 for Micro QR), `dark` and
+`light` (CSS colour strings, defaults `"#000000"` and `"#ffffff"`), and
+`shape` (`:square`, `:rounded` or `:dot`; default `:square`).
+
+`png` options: `scale` (pixels per module, default `4`), `border` (as
+above), and `dark` / `light` colours given as `[r, g, b]` or
+`[r, g, b, a]` Arrays of Integers in 0..255 or as `#RRGGBB` / `#RRGGBBAA`
+hex Strings (defaults: opaque black and opaque white).
+
+SVG colours are passed through as strings and may be any valid SVG colour
+(for example `"black"` or `"#336699"`).
+
+=== Micro QR
+
+`Qr.make_micro(text, error: nil, version: nil, mask: nil)` returns a Micro
+QR Code (M1-M4) as the same `Qr::Code` object.
+
+[source,ruby]
+----
+code = Qr.make_micro("12345")
+code.kind          # => :micro_qr
+code.version       # => 1 (M1)
+code.error_level   # => nil (M1 has no error correction)
+code.width         # => 11
+
+code = Qr.make_micro("12345", version: 2, error: "L")
+code.width         # => 13
+----
+
+`version` is 1-4 (M1-M4) and `mask` is 0-3. When `error` is omitted each
+version picks its default (none for M1, L for M2-M4).
+
+=== Errors
+
+Encoding failures raise `Qr::Error` (a `StandardError`) carrying the
+`qr-core` message:
+
+[source,ruby]
+----
+begin
+  Qr.make("x", version: 41)
+rescue Qr::Error => e
+  e.message # => "invalid version 41"
+end
+----
+
+Invalid option types raise `TypeError`; malformed option values (for
+example an unknown SVG `shape` or PNG colour) raise `ArgumentError`.
+
+== Building from source
+
+[source,bash]
+----
+bundle install
+bundle exec rake compile   # builds ext/qr_ruby, installs lib/qr/qr_ruby.bundle
+bundle exec rake spec      # runs the RSpec suite
+----
+
+The native extension is a Magnus crate in `ext/qr_ruby`, pinned to a
+`qr-core` revision from https://github.com/claricle/qr-rs[claricle/qr-rs]
+(`qr-core` is not yet published on crates.io).
+
+== License
+
+BSD-2-Clause. See `LICENSE`.

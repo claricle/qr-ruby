@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+Gem::Specification.new do |spec|
+  spec.name = "claricle-qr"
+  spec.version = File.read(File.expand_path("lib/qr/version.rb", __dir__))
+                    .slice(/VERSION\s*=\s*"([^"]+)"/, 1)
+  spec.platform = Gem::Platform::RUBY
+
+  spec.authors = ["Ribose Inc."]
+  spec.email = ["open.source@ribose.com"]
+
+  spec.summary = "QR Code (ISO/IEC 18004) encoder with SVG and PNG output, in Ruby."
+  spec.description = "Ruby bindings for the qr-core Rust crate: encode QR Code and " \
+                     "Micro QR Code symbols, inspect their module matrices, and render " \
+                     "them to SVG and PNG."
+  spec.homepage = "https://github.com/claricle/qr-ruby"
+  spec.license = "BSD-2-Clause"
+
+  spec.metadata = {
+    "bug_tracker_uri" => "https://github.com/claricle/qr-ruby/issues",
+    "changelog_uri" => "https://github.com/claricle/qr-ruby/blob/main/HISTORY.txt",
+    "homepage_uri" => "https://github.com/claricle/qr-ruby",
+    "source_code_uri" => "https://github.com/claricle/qr-ruby",
+    "rubygems_mfa_required" => "true",
+  }
+
+  # Rust extension (Magnus)
+  spec.extensions = ["ext/qr_ruby/extconf.rb"]
+
+  spec.files = Dir.glob("{lib,ext}/**/*") + %w[
+    HISTORY.txt
+    LICENSE
+    Rakefile
+    README.adoc
+    Cargo.toml
+    Cargo.lock
+    claricle-qr.gemspec
+  ]
+  spec.files.reject! { |f| File.directory?(f) }
+  # Cargo build trees are never gem content.
+  spec.files.reject! { |f| f.include?("/target/") || f.start_with?("target/") }
+  spec.files.reject! { |f| f.include?("/.rb-sys/") || f.start_with?(".rb-sys/") }
+  # Binaries are never tracked in git; a plain `gem build` compiles the
+  # extension from the Rust sources.
+  spec.files.reject! { |f| f =~ /\.(dll|so|dylib|lib|bundle)\Z/ }
+  spec.files.reject! { |f| f =~ %r{\Aext/qr_ruby/(Makefile|mkmf\.log)\z} }
+  spec.require_paths = ["lib"]
+
+  spec.required_ruby_version = ">= 3.2.0"
+
+  # Required to build the Rust extension
+  spec.add_dependency "rb_sys", "~> 0.9.39"
+end

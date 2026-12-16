@@ -1,0 +1,20 @@
+# Rust build output
+/target
+/ext/qr_ruby/.rb-sys
+
+# Compiled native extension
+lib/qr/*.bundle
+lib/qr/*.so
+lib/qr/*.dylib
+lib/qr/*.dll
+
+# Local extension build artifacts
+ext/qr_ruby/Makefile
+ext/qr_ruby/mkmf.log
+ext/qr_ruby/*.bundle
+ext/qr_ruby/*.bundle.dSYM/
+
+# Packaging / bundler
+pkg/
+tmp/
+Gemfile.lock
