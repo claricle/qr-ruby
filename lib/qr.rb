@@ -14,12 +14,20 @@
 #
 #   decoded = code.decode
 #   decoded.text              # => "https://example.org"
-#   decoded.segments          # => [Qr::Segment, ...] (#mode, #text)
+#   decoded.segments          # => [Qr::Segment, ...] (#mode, #text, #bytes)
 #   decoded.structured_append # => Qr::StructuredAppend or nil
 #
 # Qr.make_micro encodes Micro QR Code; Qr.make_rmqr encodes rMQR
 # (ISO/IEC 23941); Qr.make_structured splits text across a Structured Append
 # sequence and returns an Array of Qr::Code.
+#
+# Segment-mode encoding takes an explicit segment list instead of automatic
+# mode selection: Qr.make_segments, Qr.make_micro_segments and
+# Qr.make_rmqr_segments over Qr::Segment.numeric / .alphanumeric / .byte /
+# .kanji / .hanzi.
+#
+#   code = Qr.make_segments([Qr::Segment.numeric("12345"),
+#                            Qr::Segment.byte("HELLO")])
 #
 # The native extension (lib/qr/qr_ruby) defines these functions and the
 # Qr::Code, Qr::Decoded, Qr::Segment, Qr::StructuredAppend and Qr::Error

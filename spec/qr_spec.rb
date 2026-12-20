@@ -307,6 +307,148 @@ describe Qr do
     end
   end
 
+  describe "segment-mode encoding" do
+    describe "Qr::Segment constructors" do
+      it "builds typed segments with mode, text and bytes accessors" do
+        numeric = Qr::Segment.numeric("12345")
+        expect(numeric.mode).to eq(:numeric)
+        expect(numeric.text).to eq("12345")
+        expect(numeric.bytes).to eq([49, 50, 51, 52, 53])
+
+        alphanumeric = Qr::Segment.alphanumeric("HELLO WORLD")
+        expect(alphanumeric.mode).to eq(:alphanumeric)
+        expect(alphanumeric.text).to eq("HELLO WORLD")
+      end
+
+      it "accepts a String or a byte Array for the byte modes" do
+        from_string = Qr::Segment.byte("12345")
+        from_array = Qr::Segment.byte([49, 50, 51, 52, 53])
+
+        expect(from_string.mode).to eq(:byte)
+        expect(from_string.bytes).to eq([49, 50, 51, 52, 53])
+        expect(from_array.bytes).to eq([49, 50, 51, 52, 53])
+
+        kanji = Qr::Segment.kanji([0x93, 0x5F])
+        expect(kanji.mode).to eq(:kanji)
+        expect(kanji.bytes).to eq([0x93, 0x5F])
+        hanzi = Qr::Segment.hanzi("\xB5\xE3".b)
+        expect(hanzi.mode).to eq(:hanzi)
+        expect(hanzi.bytes).to eq([0xB5, 0xE3])
+      end
+
+      it "rejects wrong argument types and byte values" do
+        expect { Qr::Segment.numeric(123) }.to raise_error(TypeError, /text must be a String/)
+        expect { Qr::Segment.byte(123) }.to raise_error(TypeError, /bytes must be a String/)
+        expect { Qr::Segment.byte([256]) }
+          .to raise_error(ArgumentError, /bytes must contain Integers in 0\.\.255/)
+      end
+    end
+
+    describe ".make_segments" do
+      it "encodes the segments in the given modes" do
+        segments = [Qr::Segment.numeric("12345"), Qr::Segment.alphanumeric("HELLO")]
+        decoded = described_class.make_segments(segments).decode
+
+        expect(decoded.text).to eq("12345HELLO")
+        expect(decoded.segments.map(&:mode)).to eq(%i[numeric alphanumeric])
+      end
+
+      it "forces a byte segment on numeric-looking text" do
+        decoded = described_class.make_segments([Qr::Segment.byte("12345")]).decode
+
+        expect(decoded.segments.map(&:mode)).to eq([:byte])
+        expect(decoded.segments.first.text.encoding).to eq(Encoding::ASCII_8BIT)
+        expect(decoded.segments.first.text).to eq("12345")
+      end
+
+      it "encodes Kanji and Hanzi byte pairs" do
+        kanji = described_class.make_segments([Qr::Segment.kanji([0x93, 0x5F])], version: 1, mask: 0)
+        expect(kanji.to_ascii.lines.first).to eq("#######..###..#######\n")
+        expect(kanji.decode.segments.map { |s| [s.mode, s.bytes] })
+          .to eq([[:kanji, [0x93, 0x5F]]])
+
+        hanzi = described_class.make_segments([Qr::Segment.hanzi([0xB5, 0xE3])], version: 1, mask: 0)
+        expect(hanzi.to_ascii.lines.first).to eq("#######....#..#######\n")
+        expect(hanzi.decode.segments.map(&:mode)).to eq([:hanzi])
+      end
+
+      it "honours the encoding options" do
+        code = described_class.make_segments([Qr::Segment.alphanumeric("HELLO")],
+                                             error: "h", eci: 26, fnc1: "first")
+        decoded = code.decode
+
+        expect(code.error_level).to eq("H")
+        expect(decoded.eci).to eq(26)
+        expect(decoded.fnc1).to eq("first")
+      end
+
+      it "raises Qr::Error for content invalid for the mode" do
+        expect { described_class.make_segments([Qr::Segment.numeric("12A")]) }
+          .to raise_error(Qr::Error, /invalid character/)
+        expect { described_class.make_segments([Qr::Segment.kanji([0x93])]) }
+          .to raise_error(Qr::Error, /double-byte pairs/)
+      end
+
+      it "requires an Array of Qr::Segment" do
+        expect { described_class.make_segments(["12345"]) }
+          .to raise_error(TypeError, /segments\[0\] must be a Qr::Segment/)
+        expect { described_class.make_segments("12345") }.to raise_error(TypeError)
+      end
+
+      it "is also available as Qr::Code.make_segments" do
+        expect(Qr::Code.make_segments([Qr::Segment.numeric("12345")]).decode.text).to eq("12345")
+      end
+    end
+
+    describe ".make_micro_segments" do
+      it "encodes a Micro QR symbol from the segments" do
+        code = described_class.make_micro_segments([Qr::Segment.numeric("12345")])
+
+        expect(code.kind).to eq(:micro_qr)
+        expect(code.version).to eq(1)
+        expect(code.decode.text).to eq("12345")
+      end
+
+      it "raises Qr::Error for a mode unavailable at the version" do
+        expect do
+          described_class.make_micro_segments([Qr::Segment.alphanumeric("HELLO")], version: 1)
+        end.to raise_error(Qr::Error)
+      end
+
+      it "is also available as Qr::Code.make_micro_segments" do
+        expect(Qr::Code.make_micro_segments([Qr::Segment.numeric("1")]).kind).to eq(:micro_qr)
+      end
+    end
+
+    describe ".make_rmqr_segments" do
+      it "encodes an rMQR symbol from the segments" do
+        code = described_class.make_rmqr_segments([Qr::Segment.alphanumeric("HELLO")],
+                                                  size: "R7x43")
+
+        expect(code.kind).to eq(:rmqr)
+        expect([code.width, code.height]).to eq([43, 7])
+        expect(code.decode.text).to eq("HELLO")
+      end
+
+      it "honours the rMQR options" do
+        code = described_class.make_rmqr_segments([Qr::Segment.numeric("12345")],
+                                                  error: "h", fnc1: :first)
+
+        expect(code.error_level).to eq("H")
+        expect(code.decode.fnc1).to eq("first")
+      end
+
+      it "raises Qr::Error for Hanzi, which rMQR does not have" do
+        expect { described_class.make_rmqr_segments([Qr::Segment.hanzi([0xB5, 0xE3])]) }
+          .to raise_error(Qr::Error, /Hanzi mode is not available in rMQR/)
+      end
+
+      it "is also available as Qr::Code.make_rmqr_segments" do
+        expect(Qr::Code.make_rmqr_segments([Qr::Segment.numeric("1")]).kind).to eq(:rmqr)
+      end
+    end
+  end
+
   describe "error reporting" do
     it "defines Qr::Error as a StandardError subclass" do
       expect(Qr::Error).to be < StandardError
