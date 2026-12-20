@@ -1,0 +1,122 @@
+name: release
+
+# Publishes the claricle-qr gem for every supported platform through the
+# rb-sys-dock cross-gem matrix (oxidize-rb/actions/cross-gem), the
+# parsanol-ruby/kaleidl release layout: one precompiled native gem per
+# platform plus the plain ruby-platform SOURCE gem (compile on install).
+# Versions are bumped in lib/qr/version.rb before dispatching; every
+# pkg/*.gem is pushed to rubygems.org with the repository's
+# RUBYGEMS_API_KEY secret (an owner key for the metanorma/claricle
+# rubygems record).
+on:
+  workflow_dispatch:
+
+# ONE release at a time — duplicate dispatches queue behind an in-flight
+# publish instead of racing it into a half-published gem.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci-data:
+    name: Fetch CI data
+    runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.fetch.outputs.result }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Assert the ext lock is consistent with the manifests
+        run: cargo metadata --locked --format-version 1 > /dev/null
+
+      - id: fetch
+        uses: oxidize-rb/actions/fetch-ci-data@v1
+        with:
+          supported-ruby-platforms: |
+            exclude: [x64-mingw32]
+          stable-ruby-versions: |
+            only: [3.2, 3.3, 3.4, 4.0]
+
+  build:
+    name: Cross-build gems
+    needs: ci-data
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby-platform: ${{ fromJSON(needs.ci-data.outputs.result).supported-ruby-platforms }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - uses: oxidize-rb/actions/cross-gem@v1.5.0
+        id: cross-gem
+        with:
+          platform: ${{ matrix.ruby-platform }}
+          ruby-versions: "3.2,3.3,3.4,4.0"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cross-gem-${{ matrix.ruby-platform }}
+          path: ${{ steps.cross-gem.outputs.gem-path }}
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - name: Install gem dependencies
+        run: bundle install
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cross-gem-*
+          merge-multiple: true
+          path: pkg/
+
+      # The plain ruby-platform gem: compile-on-install, binary-free.
+      - name: Package the source gem
+        run: bundle exec rake gem:native:any
+
+      - name: List built gems
+        run: ls -la pkg/
+
+      - name: Push the gems to rubygems.org
+        working-directory: pkg/
+        env:
+          GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_API_KEY }}
+        run: |
+          set -euo pipefail
+          # The exit comes AFTER the loop: an exit inside it would stop
+          # after the FIRST gem (the parsanol lesson). Failures accumulate;
+          # an already-pushed gem/version is treated as success.
+          final_rc=0
+          for f in *.gem; do
+            if push_out=$(gem push "$f" 2>&1); then
+              echo "$push_out"
+              continue
+            else
+              rc=$?
+            fi
+            echo "$push_out"
+            if printf '%s' "$push_out" | grep -qiE 'already been pushed|Repushing of gem versions is not allowed'; then
+              echo "::notice title=Idempotent publish::$f already on rubygems.org; treating as success."
+              continue
+            fi
+            final_rc="$rc"
+          done
+          exit "$final_rc"
