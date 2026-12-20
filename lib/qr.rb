@@ -17,4 +17,11 @@ module Qr
   autoload :VERSION, "qr/version"
 end
 
-require "qr/qr_ruby"
+# Platform gems carry one precompiled extension per Ruby ABI under
+# lib/qr/<major>.<minor>/; a source checkout has it at lib/qr/qr_ruby.
+ruby_abi = RUBY_VERSION.split(".").take(2).join(".")
+begin
+  require "qr/#{ruby_abi}/qr_ruby"
+rescue LoadError
+  require "qr/qr_ruby"
+end

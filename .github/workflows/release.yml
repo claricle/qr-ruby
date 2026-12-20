@@ -2,12 +2,14 @@ name: release
 
 # Publishes the claricle-qr gem for every supported platform through the
 # rb-sys-dock cross-gem matrix (oxidize-rb/actions/cross-gem), the
-# parsanol-ruby/kaleidl release layout: one precompiled native gem per
-# platform plus the plain ruby-platform SOURCE gem (compile on install).
-# Versions are bumped in lib/qr/version.rb before dispatching; every
-# pkg/*.gem is pushed to rubygems.org with the repository's
-# RUBYGEMS_API_KEY secret (an owner key for the metanorma/claricle
-# rubygems record).
+# parsanol-ruby release layout: one precompiled native gem per platform
+# plus the plain ruby-platform SOURCE gem (compile on install). Versions
+# are bumped in lib/qr/version.rb before dispatching; every pkg/*.gem is
+# pushed to rubygems.org through Trusted Publishing (OIDC): the
+# rubygems/configure-rubygems-credentials step exchanges the Actions
+# id-token for a short-lived push credential. The gem's Trusted Publisher
+# entry on rubygems.org must allow owner=claricle, repo=qr-ruby,
+# workflow=release.yml.
 on:
   workflow_dispatch:
 
@@ -72,6 +74,9 @@ jobs:
     name: Release
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
 
@@ -95,10 +100,11 @@ jobs:
       - name: List built gems
         run: ls -la pkg/
 
+      - name: Configure RubyGems credentials for Trusted Publishing
+        uses: rubygems/configure-rubygems-credentials@v2.1.0
+
       - name: Push the gems to rubygems.org
         working-directory: pkg/
-        env:
-          GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_API_KEY }}
         run: |
           set -euo pipefail
           # The exit comes AFTER the loop: an exit inside it would stop
