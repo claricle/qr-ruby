@@ -22,12 +22,14 @@ use magnus::{
     function, method,
     prelude::*,
     scan_args::{get_kwargs, scan_args},
+    typed_data::Obj,
     Error, ExceptionClass, Integer, RArray, RHash, RString, Ruby, Symbol, Value,
 };
 use qr_core::{
-    encode_micro_with, encode_rmqr_with, encode_structured, encode_with, to_png, to_svg,
-    ApplicationIndicator, DecodedSegment, EcLevel, EncodeOptions, Fnc1, MicroOptions, ModuleShape,
-    PngOptions, QrMatrix, RmqrOptions, RmqrSize, SvgOptions, SymbolKind,
+    encode_micro_segments, encode_micro_with, encode_rmqr_segments, encode_rmqr_with,
+    encode_segments, encode_structured, encode_with, to_png, to_svg, ApplicationIndicator,
+    DecodedSegment, EcLevel, EncodeOptions, Fnc1, MicroOptions, ModuleShape, PngOptions, QrMatrix,
+    RmqrOptions, RmqrSize, Segment as CoreSegment, SvgOptions, SymbolKind,
 };
 
 /// A QR Code symbol: the module grid plus its metadata, returned by `Qr.make`
@@ -394,6 +396,105 @@ fn make_structured(ruby: &Ruby, args: &[Value]) -> Result<RArray, Error> {
     Ok(array)
 }
 
+// ---------------------------------------------------------------------------
+// Segment-mode encoding: Qr.make_segments / make_micro_segments /
+// make_rmqr_segments
+// ---------------------------------------------------------------------------
+
+/// The `Qr::Segment` objects of an Array, in order.
+fn collect_segments(ruby: &Ruby, array: RArray) -> Result<Vec<CoreSegment>, Error> {
+    let mut segments = Vec::with_capacity(array.len());
+    for index in 0..array.len() {
+        let item: Value = array.entry(index as isize)?;
+        let segment = Obj::<Segment>::try_convert(item)
+            .map_err(|_| type_error(ruby, format!("segments[{index}] must be a Qr::Segment")))?;
+        segments.push(segment.segment.clone());
+    }
+    Ok(segments)
+}
+
+/// `Qr.make_segments(segments, error: "m", version: nil, mask: nil, eci: nil, fnc1: nil) -> Qr::Code`
+///
+/// Encodes an Array of `Qr::Segment` in the given order and modes; no
+/// automatic mode selection takes place.
+fn make_segments(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
+    let args = scan_args::<(RArray,), (), (), (), RHash, ()>(args)?;
+    let (segments,) = args.required;
+    let kw = get_kwargs::<
+        _,
+        (),
+        (
+            Option<Value>,
+            Option<Value>,
+            Option<Value>,
+            Option<Value>,
+            Option<Value>,
+        ),
+        (),
+    >(
+        args.keywords,
+        &[],
+        &["error", "version", "mask", "eci", "fnc1"],
+    )?;
+    let (error, version, mask, eci, fnc1) = kw.optional;
+
+    let options = EncodeOptions {
+        ec_level: opt_ec_level(ruby, error)?.unwrap_or(EcLevel::M),
+        version: opt_u8(ruby, version, "version")?,
+        mask: opt_u8(ruby, mask, "mask")?,
+        eci: opt_u32(ruby, eci, "ECI assignment number")?,
+        fnc1: opt_fnc1(ruby, fnc1)?,
+    };
+    let segments = collect_segments(ruby, segments)?;
+    let matrix = encode_segments(&segments, &options).map_err(|e| qr_error(ruby, e.to_string()))?;
+    Ok(Code { matrix })
+}
+
+/// `Qr.make_micro_segments(segments, error: nil, version: nil, mask: nil) -> Qr::Code`
+fn make_micro_segments(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
+    let args = scan_args::<(RArray,), (), (), (), RHash, ()>(args)?;
+    let (segments,) = args.required;
+    let kw = get_kwargs::<_, (), (Option<Value>, Option<Value>, Option<Value>), ()>(
+        args.keywords,
+        &[],
+        &["error", "version", "mask"],
+    )?;
+    let (error, version, mask) = kw.optional;
+
+    let options = MicroOptions {
+        ec_level: opt_ec_level(ruby, error)?,
+        version: opt_u8(ruby, version, "version")?,
+        mask: opt_u8(ruby, mask, "mask")?,
+    };
+    let segments = collect_segments(ruby, segments)?;
+    let matrix =
+        encode_micro_segments(&segments, &options).map_err(|e| qr_error(ruby, e.to_string()))?;
+    Ok(Code { matrix })
+}
+
+/// `Qr.make_rmqr_segments(segments, error: nil, size: nil, eci: nil, fnc1: nil) -> Qr::Code`
+fn make_rmqr_segments(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
+    let args = scan_args::<(RArray,), (), (), (), RHash, ()>(args)?;
+    let (segments,) = args.required;
+    let kw = get_kwargs::<_, (), (Option<Value>, Option<Value>, Option<Value>, Option<Value>), ()>(
+        args.keywords,
+        &[],
+        &["error", "size", "eci", "fnc1"],
+    )?;
+    let (error, size, eci, fnc1) = kw.optional;
+
+    let options = RmqrOptions {
+        ec_level: opt_ec_level(ruby, error)?.unwrap_or(EcLevel::M),
+        size: opt_rmqr_size(ruby, size)?,
+        eci: opt_u32(ruby, eci, "ECI assignment number")?,
+        fnc1: opt_fnc1(ruby, fnc1)?,
+    };
+    let segments = collect_segments(ruby, segments)?;
+    let matrix =
+        encode_rmqr_segments(&segments, &options).map_err(|e| qr_error(ruby, e.to_string()))?;
+    Ok(Code { matrix })
+}
+
 /// `Qr.make_micro(text, error: nil, version: nil, mask: nil) -> Qr::Code`
 fn make_micro(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     let args = scan_args::<(String,), (), (), (), RHash, ()>(args)?;
@@ -631,22 +732,99 @@ impl StructuredAppendHeader {
     }
 }
 
-/// One decoded data segment.
+/// A data segment: the typed input for `Qr.make_segments`,
+/// `Qr.make_micro_segments` and `Qr.make_rmqr_segments`, and the element
+/// type of `Qr::Decoded#segments`.
 #[magnus::wrap(class = "Qr::Segment", free_immediately, size)]
 struct Segment {
-    segment: DecodedSegment,
+    segment: CoreSegment,
+}
+
+/// The qr-core segment behind a decoded segment.
+fn core_segment(segment: &DecodedSegment) -> CoreSegment {
+    match segment {
+        DecodedSegment::Numeric(text) => CoreSegment::Numeric(text.clone()),
+        DecodedSegment::Alphanumeric(text) => CoreSegment::Alphanumeric(text.clone()),
+        DecodedSegment::Byte(bytes) => CoreSegment::Byte(bytes.clone()),
+        DecodedSegment::Kanji(bytes) => CoreSegment::Kanji(bytes.clone()),
+        DecodedSegment::Hanzi(bytes) => CoreSegment::Hanzi(bytes.clone()),
+    }
+}
+
+/// The raw bytes of a String (copied immediately) or an Array of Integers
+/// in 0..255.
+fn byte_content(ruby: &Ruby, value: Value, name: &str) -> Result<Vec<u8>, Error> {
+    if let Some(string) = RString::from_value(value) {
+        // Copy the bytes; no Ruby call happens while the slice is borrowed.
+        return Ok(unsafe { string.as_slice().to_vec() });
+    }
+    if let Some(array) = RArray::from_value(value) {
+        let mut bytes = Vec::with_capacity(array.len());
+        for index in 0..array.len() {
+            let item: Value = array.entry(index as isize)?;
+            let number = integer_arg(ruby, item, name)?.to_i64()?;
+            let byte = u8::try_from(number)
+                .map_err(|_| arg_error(ruby, format!("{name} must contain Integers in 0..255")))?;
+            bytes.push(byte);
+        }
+        return Ok(bytes);
+    }
+    Err(type_error(
+        ruby,
+        format!("{name} must be a String or an Array of byte Integers"),
+    ))
 }
 
 impl Segment {
+    /// `Qr::Segment.numeric(text)` — a numeric-mode segment (characters 0-9).
+    fn numeric(ruby: &Ruby, value: Value) -> Result<Segment, Error> {
+        let text = coerce_string(ruby, value, "text")?;
+        Ok(Segment {
+            segment: CoreSegment::Numeric(text),
+        })
+    }
+
+    /// `Qr::Segment.alphanumeric(text)` — an alphanumeric-mode segment.
+    fn alphanumeric(ruby: &Ruby, value: Value) -> Result<Segment, Error> {
+        let text = coerce_string(ruby, value, "text")?;
+        Ok(Segment {
+            segment: CoreSegment::Alphanumeric(text),
+        })
+    }
+
+    /// `Qr::Segment.byte(bytes)` — a byte-mode segment. `bytes` is a String
+    /// (taken as raw bytes) or an Array of Integers in 0..255.
+    fn byte(ruby: &Ruby, value: Value) -> Result<Segment, Error> {
+        Ok(Segment {
+            segment: CoreSegment::Byte(byte_content(ruby, value, "bytes")?),
+        })
+    }
+
+    /// `Qr::Segment.kanji(bytes)` — a Kanji-mode segment carrying Shift JIS
+    /// double-byte pairs.
+    fn kanji(ruby: &Ruby, value: Value) -> Result<Segment, Error> {
+        Ok(Segment {
+            segment: CoreSegment::Kanji(byte_content(ruby, value, "bytes")?),
+        })
+    }
+
+    /// `Qr::Segment.hanzi(bytes)` — a Hanzi-mode segment carrying GB 2312
+    /// double-byte pairs.
+    fn hanzi(ruby: &Ruby, value: Value) -> Result<Segment, Error> {
+        Ok(Segment {
+            segment: CoreSegment::Hanzi(byte_content(ruby, value, "bytes")?),
+        })
+    }
+
     /// Segment mode: `:numeric`, `:alphanumeric`, `:byte`, `:kanji` or
     /// `:hanzi`.
     fn mode(ruby: &Ruby, rb_self: &Segment) -> Symbol {
-        let name = match rb_self.segment {
-            DecodedSegment::Numeric(_) => "numeric",
-            DecodedSegment::Alphanumeric(_) => "alphanumeric",
-            DecodedSegment::Byte(_) => "byte",
-            DecodedSegment::Kanji(_) => "kanji",
-            DecodedSegment::Hanzi(_) => "hanzi",
+        let name = match &rb_self.segment {
+            CoreSegment::Numeric(_) => "numeric",
+            CoreSegment::Alphanumeric(_) => "alphanumeric",
+            CoreSegment::Byte(_) => "byte",
+            CoreSegment::Kanji(_) => "kanji",
+            CoreSegment::Hanzi(_) => "hanzi",
         };
         ruby.to_symbol(name)
     }
@@ -656,12 +834,22 @@ impl Segment {
     /// segments.
     fn text(ruby: &Ruby, rb_self: &Segment) -> RString {
         match &rb_self.segment {
-            DecodedSegment::Numeric(text) | DecodedSegment::Alphanumeric(text) => {
-                ruby.str_new(text)
+            CoreSegment::Numeric(text) | CoreSegment::Alphanumeric(text) => ruby.str_new(text),
+            CoreSegment::Byte(bytes) | CoreSegment::Kanji(bytes) | CoreSegment::Hanzi(bytes) => {
+                ruby.str_from_slice(bytes)
             }
-            DecodedSegment::Byte(bytes)
-            | DecodedSegment::Kanji(bytes)
-            | DecodedSegment::Hanzi(bytes) => ruby.str_from_slice(bytes),
+        }
+    }
+
+    /// Segment content as an Array of byte values (0..255).
+    fn bytes(ruby: &Ruby, rb_self: &Segment) -> RArray {
+        match &rb_self.segment {
+            CoreSegment::Numeric(text) | CoreSegment::Alphanumeric(text) => {
+                ruby.ary_from_iter(text.bytes())
+            }
+            CoreSegment::Byte(bytes) | CoreSegment::Kanji(bytes) | CoreSegment::Hanzi(bytes) => {
+                ruby.ary_from_iter(bytes.iter().copied())
+            }
         }
     }
 }
@@ -687,7 +875,7 @@ impl DecodedCode {
         let array = ruby.ary_new_capa(rb_self.segments.len());
         for segment in &rb_self.segments {
             array.push(Segment {
-                segment: segment.clone(),
+                segment: core_segment(segment),
             })?;
         }
         Ok(array)
@@ -728,11 +916,17 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     qr.define_module_function("make_micro", function!(make_micro, -1))?;
     qr.define_module_function("make_rmqr", function!(make_rmqr, -1))?;
     qr.define_module_function("make_structured", function!(make_structured, -1))?;
+    qr.define_module_function("make_segments", function!(make_segments, -1))?;
+    qr.define_module_function("make_micro_segments", function!(make_micro_segments, -1))?;
+    qr.define_module_function("make_rmqr_segments", function!(make_rmqr_segments, -1))?;
 
     code.define_singleton_method("make", function!(make, -1))?;
     code.define_singleton_method("make_micro", function!(make_micro, -1))?;
     code.define_singleton_method("make_rmqr", function!(make_rmqr, -1))?;
     code.define_singleton_method("make_structured", function!(make_structured, -1))?;
+    code.define_singleton_method("make_segments", function!(make_segments, -1))?;
+    code.define_singleton_method("make_micro_segments", function!(make_micro_segments, -1))?;
+    code.define_singleton_method("make_rmqr_segments", function!(make_rmqr_segments, -1))?;
 
     code.define_method("kind", method!(Code::kind, 0))?;
     code.define_method("version", method!(Code::version, 0))?;
@@ -763,8 +957,15 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     append.define_method("total", method!(StructuredAppendHeader::total, 0))?;
     append.define_method("parity", method!(StructuredAppendHeader::parity, 0))?;
 
+    segment.define_singleton_method("numeric", function!(Segment::numeric, 1))?;
+    segment.define_singleton_method("alphanumeric", function!(Segment::alphanumeric, 1))?;
+    segment.define_singleton_method("byte", function!(Segment::byte, 1))?;
+    segment.define_singleton_method("kanji", function!(Segment::kanji, 1))?;
+    segment.define_singleton_method("hanzi", function!(Segment::hanzi, 1))?;
+
     segment.define_method("mode", method!(Segment::mode, 0))?;
     segment.define_method("text", method!(Segment::text, 0))?;
+    segment.define_method("bytes", method!(Segment::bytes, 0))?;
 
     Ok(())
 }

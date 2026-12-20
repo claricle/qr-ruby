@@ -151,6 +151,34 @@ codes[0].decode.structured_append.index  # => 0
 codes[0].decode.structured_append.total  # => 3
 ----
 
+=== Segment-mode encoding
+
+`Qr.make_segments(segments, error: "m", version: nil, mask: nil, eci: nil,
+fnc1: nil)` encodes an explicit list of `Qr::Segment` objects in the given
+modes instead of letting the encoder pick modes automatically:
+
+[source,ruby]
+----
+numeric = Qr::Segment.numeric("12345")            # digits 0-9
+alphanumeric = Qr::Segment.alphanumeric("HELLO")  # the alphanumeric alphabet
+byte = Qr::Segment.byte("12345")                  # raw bytes: String or Array<Integer>
+kanji = Qr::Segment.kanji("\x93\x5F".b)           # Shift JIS double-byte pairs
+hanzi = Qr::Segment.hanzi([0xB5, 0xE3])           # GB 2312 double-byte pairs
+
+numeric.mode    # => :numeric
+numeric.text    # => "12345"
+numeric.bytes   # => [49, 50, 51, 52, 53]
+
+code = Qr.make_segments([numeric, alphanumeric])
+code.decode.text # => "12345HELLO"
+----
+
+`Qr.make_micro_segments(segments, error: nil, version: nil, mask: nil)` and
+`Qr.make_rmqr_segments(segments, error: nil, size: nil, eci: nil,
+fnc1: nil)` take the same segment list for Micro QR Code and rMQR. The
+segment content is validated when encoding: a character outside the
+segment's mode or an odd-length Kanji/Hanzi byte pair raises `Qr::Error`.
+
 === Decoding
 
 `Qr::Code#decode` decodes a QR Code, Micro QR Code or rMQR symbol back to a
@@ -168,7 +196,8 @@ decoded.segments           # => [Qr::Segment(mode: :alphanumeric, text: "HELLO W
 
 `Qr::Segment#mode` is `:numeric`, `:alphanumeric`, `:byte`, `:kanji` or
 `:hanzi`; `#text` is a UTF-8 String for numeric and alphanumeric segments
-and the raw bytes (ASCII-8BIT) for byte, kanji and hanzi segments.
+and the raw bytes (ASCII-8BIT) for byte, kanji and hanzi segments; `#bytes`
+returns the content as an Array of byte values (0-255).
 `Qr::StructuredAppend` exposes `index` (zero-based position in the
 sequence), `total` (sequence length) and `parity` (the XOR parity byte of
 the complete message).

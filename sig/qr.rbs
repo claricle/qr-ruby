@@ -40,6 +40,30 @@ module Qr
       ?fnc1: String | Symbol | nil
     ) -> Array[Code]
 
+    def self.make_segments: (
+      Array[Segment] segments,
+      ?error: String | Symbol | nil,
+      ?version: Integer | nil,
+      ?mask: Integer | nil,
+      ?eci: Integer | nil,
+      ?fnc1: String | Symbol | nil
+    ) -> Code
+
+    def self.make_micro_segments: (
+      Array[Segment] segments,
+      ?error: String | Symbol | nil,
+      ?version: Integer | nil,
+      ?mask: Integer | nil
+    ) -> Code
+
+    def self.make_rmqr_segments: (
+      Array[Segment] segments,
+      ?error: String | Symbol | nil,
+      ?size: String | [Integer, Integer] | nil,
+      ?eci: Integer | nil,
+      ?fnc1: String | Symbol | nil
+    ) -> Code
+
     def kind: () -> (:qr | :micro_qr | :rmqr)
     def version: () -> Integer
     def width: () -> Integer
@@ -77,8 +101,15 @@ module Qr
   end
 
   class Segment
+    def self.numeric: (String | Symbol text) -> Segment
+    def self.alphanumeric: (String | Symbol text) -> Segment
+    def self.byte: (String | Array[Integer] bytes) -> Segment
+    def self.kanji: (String | Array[Integer] bytes) -> Segment
+    def self.hanzi: (String | Array[Integer] bytes) -> Segment
+
     def mode: () -> (:numeric | :alphanumeric | :byte | :kanji | :hanzi)
     def text: () -> String
+    def bytes: () -> Array[Integer]
   end
 
   class StructuredAppend
@@ -120,4 +151,28 @@ module Qr
     ?eci: Integer | nil,
     ?fnc1: String | Symbol | nil
   ) -> Array[Code]
+
+  def self.make_segments: (
+    Array[Segment] segments,
+    ?error: String | Symbol | nil,
+    ?version: Integer | nil,
+    ?mask: Integer | nil,
+    ?eci: Integer | nil,
+    ?fnc1: String | Symbol | nil
+  ) -> Code
+
+  def self.make_micro_segments: (
+    Array[Segment] segments,
+    ?error: String | Symbol | nil,
+    ?version: Integer | nil,
+    ?mask: Integer | nil
+  ) -> Code
+
+  def self.make_rmqr_segments: (
+    Array[Segment] segments,
+    ?error: String | Symbol | nil,
+    ?size: String | [Integer, Integer] | nil,
+    ?eci: Integer | nil,
+    ?fnc1: String | Symbol | nil
+  ) -> Code
 end
