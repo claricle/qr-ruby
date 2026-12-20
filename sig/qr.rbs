@@ -1,0 +1,123 @@
+# Type signatures for the claricle-qr gem (qr-core bindings via Magnus).
+module Qr
+  VERSION: String
+
+  class Error < StandardError
+  end
+
+  class Code
+    def self.make: (
+      String text,
+      ?error: String | Symbol | nil,
+      ?version: Integer | nil,
+      ?mask: Integer | nil,
+      ?eci: Integer | nil,
+      ?fnc1: String | Symbol | nil
+    ) -> Code
+
+    def self.make_micro: (
+      String text,
+      ?error: String | Symbol | nil,
+      ?version: Integer | nil,
+      ?mask: Integer | nil
+    ) -> Code
+
+    def self.make_rmqr: (
+      String text,
+      ?error: String | Symbol | nil,
+      ?size: String | [Integer, Integer] | nil,
+      ?eci: Integer | nil,
+      ?fnc1: String | Symbol | nil
+    ) -> Code
+
+    def self.make_structured: (
+      String text,
+      Integer symbols,
+      ?error: String | Symbol | nil,
+      ?version: Integer | nil,
+      ?mask: Integer | nil,
+      ?eci: Integer | nil,
+      ?fnc1: String | Symbol | nil
+    ) -> Array[Code]
+
+    def kind: () -> (:qr | :micro_qr | :rmqr)
+    def version: () -> Integer
+    def width: () -> Integer
+    def height: () -> Integer
+    def mask: () -> Integer
+    def error_level: () -> String?
+    def quiet_zone: () -> Integer
+    def module: (Integer row, Integer column) -> bool?
+    def dark?: (Integer row, Integer column) -> bool
+    def matrix: () -> Array[Array[bool]]
+    def modules: () -> Array[bool]
+    def to_ascii: () -> String
+    def svg: (
+      ?size_mm: Float | Integer,
+      ?border: Integer?,
+      ?dark: String | Symbol,
+      ?light: String | Symbol,
+      ?shape: Symbol | String
+    ) -> String
+    def png: (
+      ?scale: Integer,
+      ?border: Integer?,
+      ?dark: Array[Integer] | String | nil,
+      ?light: Array[Integer] | String | nil
+    ) -> String
+    def decode: () -> Decoded
+  end
+
+  class Decoded
+    def text: () -> String
+    def segments: () -> Array[Segment]
+    def eci: () -> Integer?
+    def fnc1: () -> String?
+    def structured_append: () -> StructuredAppend?
+  end
+
+  class Segment
+    def mode: () -> (:numeric | :alphanumeric | :byte | :kanji | :hanzi)
+    def text: () -> String
+  end
+
+  class StructuredAppend
+    def index: () -> Integer
+    def total: () -> Integer
+    def parity: () -> Integer
+  end
+
+  def self.make: (
+    String text,
+    ?error: String | Symbol | nil,
+    ?version: Integer | nil,
+    ?mask: Integer | nil,
+    ?eci: Integer | nil,
+    ?fnc1: String | Symbol | nil
+  ) -> Code
+
+  def self.make_micro: (
+    String text,
+    ?error: String | Symbol | nil,
+    ?version: Integer | nil,
+    ?mask: Integer | nil
+  ) -> Code
+
+  def self.make_rmqr: (
+    String text,
+    ?error: String | Symbol | nil,
+    ?size: String | [Integer, Integer] | nil,
+    ?eci: Integer | nil,
+    ?fnc1: String | Symbol | nil
+  ) -> Code
+
+  def self.make_structured: (
+    String text,
+    Integer symbols,
+    ?error: String | Symbol | nil,
+    ?version: Integer | nil,
+    ?mask: Integer | nil,
+    ?eci: Integer | nil,
+    ?fnc1: String | Symbol | nil
+  ) -> Array[Code]
+end
