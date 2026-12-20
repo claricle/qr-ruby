@@ -1,3 +1,28 @@
+=== Unreleased
+
+* Expose rMQR (ISO/IEC 23941), Structured Append, FNC1 and model-level
+  decoding: Qr.make_rmqr, Qr.make_structured, the fnc1 option, and
+  Qr::Code#decode returning Qr::Decoded with Qr::Segment and
+  Qr::StructuredAppend value objects.
+* Expose typed segment-mode encoding: Qr.make_segments,
+  Qr.make_micro_segments, Qr.make_rmqr_segments and the Qr::Segment
+  numeric, alphanumeric, byte, kanji and hanzi constructors.
+* Ship RBS type signatures (sig/qr.rbs).
+
+=== 0.1.3 / 2026-12-20
+
+* Load the versioned platform extension path on Ruby 3.2-4.0; publish
+  precompiled platform gems via trusted publishing.
+
+=== 0.1.2 / 2026-12-20
+
+* Ship precompiled platform gems: cross-gem build and release workflows
+  over the supported Ruby platforms.
+
+=== 0.1.1 / 2026-12-17
+
+* Build for the GNU Rust target on Windows (RubyInstaller MinGW).
+
 === 0.1.0 / 2026-12-16
 
 * Initial release: Ruby bindings for qr-core (Rust) via Magnus.
