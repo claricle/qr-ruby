@@ -1,8 +1,8 @@
 = claricle-qr
 
 Ruby bindings for the https://github.com/claricle/qr-rs[`qr-core`] QR Code
-(ISO/IEC 18004) encoder, via
-https://github.com/matsadler/magnus[magnus].
+encoder and decoder (ISO/IEC 18004 QR Code and Micro QR Code, ISO/IEC 23941
+rMQR), via https://github.com/matsadler/magnus[magnus].
 
 == Installation
 
@@ -50,7 +50,7 @@ the same grid as text (`#` dark, `.` light), one line per row.
 
 === Encoding options
 
-`Qr.make(text, error: "m", version: nil, mask: nil, eci: nil)`
+`Qr.make(text, error: "m", version: nil, mask: nil, eci: nil, fnc1: nil)`
 
 `error` is the error-correction level: `"L"`, `"M"`, `"Q"` or `"H"`
 (case-insensitive; a Symbol works too) and defaults to `"M"`. `version`
@@ -58,9 +58,15 @@ fixes the symbol version (1-40; default: the smallest that fits), `mask`
 fixes the data mask (0-7; default: the lowest-penalty mask), and `eci`
 signals a character set with an ECI assignment number.
 
+`fnc1` applies FNC1 in first position (`:first`, `"first"`) or FNC1 in
+second position with an Application Indicator: two digits `"00"`-`"99"` or
+a single ASCII letter `"A"`-`"Z"` / `"a"`-`"z"`.
+
 [source,ruby]
 ----
 code = Qr.make("https://example.org", error: "h", version: 4)
+gs1  = Qr.make("0104012345678901", fnc1: :first)
+aim  = Qr.make("https://example.org", fnc1: "12")
 ----
 
 === SVG and PNG projections
@@ -106,6 +112,66 @@ code.width         # => 13
 
 `version` is 1-4 (M1-M4) and `mask` is 0-3. When `error` is omitted each
 version picks its default (none for M1, L for M2-M4).
+
+=== rMQR
+
+`Qr.make_rmqr(text, error: nil, size: nil, eci: nil, fnc1: nil)` returns a
+rectangular Micro QR Code (ISO/IEC 23941) as a `Qr::Code` with
+`kind == :rmqr`.
+
+[source,ruby]
+----
+code = Qr.make_rmqr("HELLO")
+code.kind      # => :rmqr
+code.width     # => 27 (the smallest-area size that fits)
+code.height    # => 11
+code.version   # => 10 (the rMQR version indicator, 0-31)
+
+code = Qr.make_rmqr("HELLO", error: "h", size: "R7x43")
+code.width     # => 43
+code.height    # => 7
+code = Qr.make_rmqr("HELLO", size: [9, 59])   # same as size: "R9x59"
+----
+
+`error` is `"M"` (default) or `"H"`. `size` is an rMQR size name such as
+`"R7x43"` or a `[height, width]` Array; without it the smallest-area size
+that fits is chosen. `eci` and `fnc1` work as for `Qr.make`.
+
+=== Structured Append
+
+`Qr.make_structured(text, symbols, error: nil, version: nil, mask: nil,
+eci: nil, fnc1: nil)` splits `text` across `symbols` (1-16) symbols and
+returns an Array of `Qr::Code`.
+
+[source,ruby]
+----
+codes = Qr.make_structured("A" * 100, 3)
+codes.size                          # => 3
+codes[0].decode.structured_append.index  # => 0
+codes[0].decode.structured_append.total  # => 3
+----
+
+=== Decoding
+
+`Qr::Code#decode` decodes a QR Code, Micro QR Code or rMQR symbol back to a
+`Qr::Decoded`:
+
+[source,ruby]
+----
+decoded = Qr.make("HELLO WORLD").decode
+decoded.text               # => "HELLO WORLD"
+decoded.eci                # => nil (the last ECI assignment number, if any)
+decoded.fnc1               # => nil ("first", or the Application Indicator)
+decoded.structured_append  # => nil (a Qr::StructuredAppend, or nil)
+decoded.segments           # => [Qr::Segment(mode: :alphanumeric, text: "HELLO WORLD")]
+----
+
+`Qr::Segment#mode` is `:numeric`, `:alphanumeric`, `:byte`, `:kanji` or
+`:hanzi`; `#text` is a UTF-8 String for numeric and alphanumeric segments
+and the raw bytes (ASCII-8BIT) for byte, kanji and hanzi segments.
+`Qr::StructuredAppend` exposes `index` (zero-based position in the
+sequence), `total` (sequence length) and `parity` (the XOR parity byte of
+the complete message).
 
 === Errors
 

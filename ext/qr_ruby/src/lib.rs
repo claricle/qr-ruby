@@ -25,8 +25,9 @@ use magnus::{
     Error, ExceptionClass, Integer, RArray, RHash, RString, Ruby, Symbol, Value,
 };
 use qr_core::{
-    encode_micro_with, encode_with, to_png, to_svg, EcLevel, EncodeOptions, MicroOptions,
-    ModuleShape, PngOptions, QrMatrix, SvgOptions, SymbolKind,
+    encode_micro_with, encode_rmqr_with, encode_structured, encode_with, to_png, to_svg,
+    ApplicationIndicator, DecodedSegment, EcLevel, EncodeOptions, Fnc1, MicroOptions, ModuleShape,
+    PngOptions, QrMatrix, RmqrOptions, RmqrSize, SvgOptions, SymbolKind,
 };
 
 /// A QR Code symbol: the module grid plus its metadata, returned by `Qr.make`
@@ -229,29 +230,168 @@ fn opt_rgba(ruby: &Ruby, value: Option<Value>, name: &str) -> Result<Option<[u8;
     }
 }
 
+/// FNC1 mode: `:first` for FNC1 in first position, or a two-digit number
+/// (`"01"`..`"99"`) or a single ASCII letter for FNC1 in second position with
+/// that Application Indicator. `nil` means "not given".
+fn opt_fnc1(ruby: &Ruby, value: Option<Value>) -> Result<Option<Fnc1>, Error> {
+    let Some(v) = non_nil(value) else {
+        return Ok(None);
+    };
+    let text = coerce_string(ruby, v, "fnc1")?;
+    if text == "first" {
+        return Ok(Some(Fnc1::FirstPosition));
+    }
+    if text.len() == 2 && text.bytes().all(|b| b.is_ascii_digit()) {
+        let digits: u8 = text
+            .parse()
+            .map_err(|_| arg_error(ruby, format!("invalid fnc1 application indicator {text:?}")))?;
+        return Ok(Some(Fnc1::SecondPosition(ApplicationIndicator::Digits(
+            digits,
+        ))));
+    }
+    let mut chars = text.chars();
+    if let (Some(c), None) = (chars.next(), chars.next()) {
+        if c.is_ascii_alphabetic() {
+            return Ok(Some(Fnc1::SecondPosition(ApplicationIndicator::Letter(c))));
+        }
+    }
+    Err(arg_error(
+        ruby,
+        format!(
+            "fnc1 must be :first, a two-digit application indicator (00-99) or a single letter, got {text:?}"
+        ),
+    ))
+}
+
+/// An rMQR symbol size: its name (`"R7x43"`) or `[height, width]`. `nil`
+/// means "not given" (the smallest fitting size is chosen).
+fn opt_rmqr_size(ruby: &Ruby, value: Option<Value>) -> Result<Option<RmqrSize>, Error> {
+    let Some(v) = non_nil(value) else {
+        return Ok(None);
+    };
+    if let Some(ary) = RArray::from_value(v) {
+        if ary.len() != 2 {
+            return Err(arg_error(ruby, "size must be [height, width]"));
+        }
+        let height = integer_arg(ruby, ary.entry(0)?, "size")?.to_i64()?;
+        let width = integer_arg(ruby, ary.entry(1)?, "size")?.to_i64()?;
+        let (Ok(height), Ok(width)) = (u8::try_from(height), u8::try_from(width)) else {
+            return Err(arg_error(
+                ruby,
+                format!("unknown rMQR size {height}x{width}"),
+            ));
+        };
+        return RmqrSize::from_dimensions(height, width)
+            .map(Some)
+            .ok_or_else(|| arg_error(ruby, format!("unknown rMQR size R{height}x{width}")));
+    }
+    let text = coerce_string(ruby, v, "size")?;
+    RmqrSize::all()
+        .find(|size| size.name().eq_ignore_ascii_case(&text))
+        .map(Some)
+        .ok_or_else(|| arg_error(ruby, format!("unknown rMQR size {text:?}")))
+}
+
 // ---------------------------------------------------------------------------
 // Constructors: Qr.make / Qr.make_micro (also Qr::Code.make / .make_micro)
 // ---------------------------------------------------------------------------
 
-/// `Qr.make(text, error: "m", version: nil, mask: nil, eci: nil) -> Qr::Code`
+/// `Qr.make(text, error: "m", version: nil, mask: nil, eci: nil, fnc1: nil) -> Qr::Code`
 fn make(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     let args = scan_args::<(String,), (), (), (), RHash, ()>(args)?;
     let (text,) = args.required;
-    let kw = get_kwargs::<_, (), (Option<Value>, Option<Value>, Option<Value>, Option<Value>), ()>(
+    let kw = get_kwargs::<
+        _,
+        (),
+        (
+            Option<Value>,
+            Option<Value>,
+            Option<Value>,
+            Option<Value>,
+            Option<Value>,
+        ),
+        (),
+    >(
         args.keywords,
         &[],
-        &["error", "version", "mask", "eci"],
+        &["error", "version", "mask", "eci", "fnc1"],
     )?;
-    let (error, version, mask, eci) = kw.optional;
+    let (error, version, mask, eci, fnc1) = kw.optional;
 
     let options = EncodeOptions {
         ec_level: opt_ec_level(ruby, error)?.unwrap_or(EcLevel::M),
         version: opt_u8(ruby, version, "version")?,
         mask: opt_u8(ruby, mask, "mask")?,
         eci: opt_u32(ruby, eci, "ECI assignment number")?,
+        fnc1: opt_fnc1(ruby, fnc1)?,
     };
     let matrix = encode_with(&text, &options).map_err(|e| qr_error(ruby, e.to_string()))?;
     Ok(Code { matrix })
+}
+
+/// `Qr.make_rmqr(text, error: nil, size: nil, eci: nil, fnc1: nil) -> Qr::Code`
+fn make_rmqr(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
+    let args = scan_args::<(String,), (), (), (), RHash, ()>(args)?;
+    let (text,) = args.required;
+    let kw = get_kwargs::<_, (), (Option<Value>, Option<Value>, Option<Value>, Option<Value>), ()>(
+        args.keywords,
+        &[],
+        &["error", "size", "eci", "fnc1"],
+    )?;
+    let (error, size, eci, fnc1) = kw.optional;
+
+    let options = RmqrOptions {
+        ec_level: opt_ec_level(ruby, error)?.unwrap_or(EcLevel::M),
+        size: opt_rmqr_size(ruby, size)?,
+        eci: opt_u32(ruby, eci, "ECI assignment number")?,
+        fnc1: opt_fnc1(ruby, fnc1)?,
+    };
+    let matrix = encode_rmqr_with(&text, &options).map_err(|e| qr_error(ruby, e.to_string()))?;
+    Ok(Code { matrix })
+}
+
+/// `Qr.make_structured(text, symbols, error: nil, version: nil, mask: nil, eci: nil, fnc1: nil) -> Array<Qr::Code>`
+fn make_structured(ruby: &Ruby, args: &[Value]) -> Result<RArray, Error> {
+    let args = scan_args::<(String, Value), (), (), (), RHash, ()>(args)?;
+    let (text, symbols_value) = args.required;
+    let symbols_i = integer_arg(ruby, symbols_value, "symbols")?.to_i64()?;
+    let symbols = u8::try_from(symbols_i).map_err(|_| {
+        qr_error(
+            ruby,
+            format!("invalid structured append symbol count {symbols_i}"),
+        )
+    })?;
+    let kw = get_kwargs::<
+        _,
+        (),
+        (
+            Option<Value>,
+            Option<Value>,
+            Option<Value>,
+            Option<Value>,
+            Option<Value>,
+        ),
+        (),
+    >(
+        args.keywords,
+        &[],
+        &["error", "version", "mask", "eci", "fnc1"],
+    )?;
+    let (error, version, mask, eci, fnc1) = kw.optional;
+    let options = EncodeOptions {
+        ec_level: opt_ec_level(ruby, error)?.unwrap_or(EcLevel::M),
+        version: opt_u8(ruby, version, "version")?,
+        mask: opt_u8(ruby, mask, "mask")?,
+        eci: opt_u32(ruby, eci, "ECI assignment number")?,
+        fnc1: opt_fnc1(ruby, fnc1)?,
+    };
+    let matrices =
+        encode_structured(&text, symbols, &options).map_err(|e| qr_error(ruby, e.to_string()))?;
+    let array = ruby.ary_new_capa(matrices.len());
+    for matrix in matrices {
+        array.push(Code { matrix })?;
+    }
+    Ok(array)
 }
 
 /// `Qr.make_micro(text, error: nil, version: nil, mask: nil) -> Qr::Code`
@@ -435,6 +575,140 @@ impl Code {
         // str_from_slice builds an ASCII-8BIT (BINARY) Ruby String.
         Ok(ruby.str_from_slice(&to_png(&rb_self.matrix, &options)))
     }
+
+    /// Decode the symbol back to its payload (`Qr::Decoded`).
+    fn decode(ruby: &Ruby, rb_self: &Code) -> Result<DecodedCode, Error> {
+        let decoded =
+            qr_core::decode(&rb_self.matrix).map_err(|e| qr_error(ruby, e.to_string()))?;
+        let fnc1 = decoded.fnc1.map(|fnc1| match fnc1 {
+            Fnc1::FirstPosition => "first".to_string(),
+            Fnc1::SecondPosition(indicator) => indicator.to_string(),
+        });
+        Ok(DecodedCode {
+            text: decoded.text,
+            segments: decoded.segments,
+            eci: decoded.eci,
+            fnc1,
+            structured_append: decoded
+                .structured_append
+                .map(|header| StructuredAppendHeader {
+                    index: header.index,
+                    total: header.total,
+                    parity: header.parity,
+                }),
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Qr::Decoded — the decoder result
+// ---------------------------------------------------------------------------
+
+/// The Structured Append header of a decoded symbol: its position in the
+/// sequence, the sequence length and the parity byte shared by the sequence.
+#[derive(Clone, Copy)]
+#[magnus::wrap(class = "Qr::StructuredAppend", free_immediately, size)]
+struct StructuredAppendHeader {
+    index: u8,
+    total: u8,
+    parity: u8,
+}
+
+impl StructuredAppendHeader {
+    /// Zero-based position of this symbol in the sequence.
+    fn index(&self) -> u8 {
+        self.index
+    }
+
+    /// Total number of symbols in the sequence.
+    fn total(&self) -> u8 {
+        self.total
+    }
+
+    /// XOR parity of all bytes of the complete message.
+    fn parity(&self) -> u8 {
+        self.parity
+    }
+}
+
+/// One decoded data segment.
+#[magnus::wrap(class = "Qr::Segment", free_immediately, size)]
+struct Segment {
+    segment: DecodedSegment,
+}
+
+impl Segment {
+    /// Segment mode: `:numeric`, `:alphanumeric`, `:byte`, `:kanji` or
+    /// `:hanzi`.
+    fn mode(ruby: &Ruby, rb_self: &Segment) -> Symbol {
+        let name = match rb_self.segment {
+            DecodedSegment::Numeric(_) => "numeric",
+            DecodedSegment::Alphanumeric(_) => "alphanumeric",
+            DecodedSegment::Byte(_) => "byte",
+            DecodedSegment::Kanji(_) => "kanji",
+            DecodedSegment::Hanzi(_) => "hanzi",
+        };
+        ruby.to_symbol(name)
+    }
+
+    /// Segment content: a UTF-8 text String for numeric and alphanumeric
+    /// segments; the raw data bytes (ASCII-8BIT) for byte, kanji and hanzi
+    /// segments.
+    fn text(ruby: &Ruby, rb_self: &Segment) -> RString {
+        match &rb_self.segment {
+            DecodedSegment::Numeric(text) | DecodedSegment::Alphanumeric(text) => {
+                ruby.str_new(text)
+            }
+            DecodedSegment::Byte(bytes)
+            | DecodedSegment::Kanji(bytes)
+            | DecodedSegment::Hanzi(bytes) => ruby.str_from_slice(bytes),
+        }
+    }
+}
+
+/// The decoded payload of a symbol, returned by `Qr::Code#decode`.
+#[magnus::wrap(class = "Qr::Decoded", free_immediately, size)]
+struct DecodedCode {
+    text: String,
+    segments: Vec<DecodedSegment>,
+    eci: Option<u32>,
+    fnc1: Option<String>,
+    structured_append: Option<StructuredAppendHeader>,
+}
+
+impl DecodedCode {
+    /// The transmitted text.
+    fn text(&self) -> String {
+        self.text.clone()
+    }
+
+    /// The decoded data segments in stream order, as `Qr::Segment` objects.
+    fn segments(ruby: &Ruby, rb_self: &DecodedCode) -> Result<RArray, Error> {
+        let array = ruby.ary_new_capa(rb_self.segments.len());
+        for segment in &rb_self.segments {
+            array.push(Segment {
+                segment: segment.clone(),
+            })?;
+        }
+        Ok(array)
+    }
+
+    /// The last ECI assignment number, when present.
+    fn eci(&self) -> Option<u32> {
+        self.eci
+    }
+
+    /// `"first"` for FNC1 in first position, or the Application Indicator
+    /// string for FNC1 in second position; `nil` when the symbol has no FNC1.
+    fn fnc1(&self) -> Option<String> {
+        self.fnc1.clone()
+    }
+
+    /// The `Qr::StructuredAppend` header when this is a Structured Append
+    /// symbol, else `nil`.
+    fn structured_append(&self) -> Option<StructuredAppendHeader> {
+        self.structured_append
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -446,12 +720,19 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     let qr = ruby.define_module("Qr")?;
     qr.define_error("Error", ruby.exception_standard_error())?;
     let code = qr.define_class("Code", ruby.class_object())?;
+    let decoded = qr.define_class("Decoded", ruby.class_object())?;
+    let append = qr.define_class("StructuredAppend", ruby.class_object())?;
+    let segment = qr.define_class("Segment", ruby.class_object())?;
 
     qr.define_module_function("make", function!(make, -1))?;
     qr.define_module_function("make_micro", function!(make_micro, -1))?;
+    qr.define_module_function("make_rmqr", function!(make_rmqr, -1))?;
+    qr.define_module_function("make_structured", function!(make_structured, -1))?;
 
     code.define_singleton_method("make", function!(make, -1))?;
     code.define_singleton_method("make_micro", function!(make_micro, -1))?;
+    code.define_singleton_method("make_rmqr", function!(make_rmqr, -1))?;
+    code.define_singleton_method("make_structured", function!(make_structured, -1))?;
 
     code.define_method("kind", method!(Code::kind, 0))?;
     code.define_method("version", method!(Code::version, 0))?;
@@ -467,6 +748,23 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     code.define_method("to_ascii", method!(Code::to_ascii, 0))?;
     code.define_method("svg", method!(Code::svg, -1))?;
     code.define_method("png", method!(Code::png, -1))?;
+    code.define_method("decode", method!(Code::decode, 0))?;
+
+    decoded.define_method("text", method!(DecodedCode::text, 0))?;
+    decoded.define_method("segments", method!(DecodedCode::segments, 0))?;
+    decoded.define_method("eci", method!(DecodedCode::eci, 0))?;
+    decoded.define_method("fnc1", method!(DecodedCode::fnc1, 0))?;
+    decoded.define_method(
+        "structured_append",
+        method!(DecodedCode::structured_append, 0),
+    )?;
+
+    append.define_method("index", method!(StructuredAppendHeader::index, 0))?;
+    append.define_method("total", method!(StructuredAppendHeader::total, 0))?;
+    append.define_method("parity", method!(StructuredAppendHeader::parity, 0))?;
+
+    segment.define_method("mode", method!(Segment::mode, 0))?;
+    segment.define_method("text", method!(Segment::text, 0))?;
 
     Ok(())
 }
