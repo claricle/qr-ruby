@@ -38,6 +38,11 @@ jobs:
           bundler-cache: true
           cargo-cache: false
 
+      - name: Validate the RBS signatures
+        run: |
+          gem install rbs --no-document
+          rbs -I sig validate
+
       - name: Compile the Rust extension
         run: bundle exec rake compile
 

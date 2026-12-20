@@ -9,10 +9,10 @@ Gem::Specification.new do |spec|
   spec.authors = ["Ribose Inc."]
   spec.email = ["open.source@ribose.com"]
 
-  spec.summary = "QR Code (ISO/IEC 18004) encoder with SVG and PNG output, in Ruby."
-  spec.description = "Ruby bindings for the qr-core Rust crate: encode QR Code and " \
-                     "Micro QR Code symbols, inspect their module matrices, and render " \
-                     "them to SVG and PNG."
+  spec.summary = "QR Code (ISO/IEC 18004, ISO/IEC 23941) encoder and decoder with SVG and PNG output, in Ruby."
+  spec.description = "Ruby bindings for the qr-core Rust crate: encode and decode QR Code, " \
+                     "Micro QR Code and rMQR symbols, use FNC1 and Structured Append, inspect " \
+                     "their module matrices, and render them to SVG and PNG."
   spec.homepage = "https://github.com/claricle/qr-ruby"
   spec.license = "BSD-2-Clause"
 
@@ -27,7 +27,7 @@ Gem::Specification.new do |spec|
   # Rust extension (Magnus)
   spec.extensions = ["ext/qr_ruby/extconf.rb"]
 
-  spec.files = Dir.glob("{lib,ext}/**/*") + %w[
+  spec.files = Dir.glob("{lib,ext,sig}/**/*") + %w[
     HISTORY.txt
     LICENSE
     Rakefile

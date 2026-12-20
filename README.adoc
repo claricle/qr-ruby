@@ -190,6 +190,19 @@ end
 Invalid option types raise `TypeError`; malformed option values (for
 example an unknown SVG `shape` or PNG colour) raise `ArgumentError`.
 
+=== Typing (RBS)
+
+The gem ships RBS signatures in `sig/qr.rbs` covering the full API
+(including symbol-literal return types such as `:qr | :micro_qr | :rmqr`
+and `:numeric | :alphanumeric | :byte | :kanji | :hanzi`), so RBS-based
+type checkers (Steep, `rbs` CLI) see the complete interface. Validate
+them with:
+
+[source,bash]
+----
+rbs -I sig validate
+----
+
 == Building from source
 
 [source,bash]
