@@ -120,6 +120,193 @@ describe Qr do
     end
   end
 
+  describe "FNC1" do
+    it "applies FNC1 in first position" do
+      decoded = described_class.make("HELLO WORLD", fnc1: :first).decode
+
+      expect(decoded.fnc1).to eq("first")
+      expect(decoded.text).to eq("HELLO WORLD")
+    end
+
+    it "applies FNC1 in second position with a two-digit Application Indicator" do
+      decoded = described_class.make("https://example.org", fnc1: "12").decode
+
+      expect(decoded.fnc1).to eq("12")
+      expect(decoded.text).to eq("12https://example.org")
+    end
+
+    it "applies FNC1 in second position with a letter Application Indicator" do
+      decoded = described_class.make("https://example.org", fnc1: "A").decode
+
+      expect(decoded.fnc1).to eq("A")
+      expect(decoded.text).to eq("Ahttps://example.org")
+    end
+
+    it "rejects malformed Application Indicators" do
+      ["5", "123", "ABC"].each do |bad|
+        expect { described_class.make("x", fnc1: bad) }
+          .to raise_error(ArgumentError, /fnc1 must be/)
+      end
+    end
+  end
+
+  describe ".make_rmqr" do
+    it "encodes an rMQR symbol in the smallest fitting size" do
+      code = described_class.make_rmqr("HELLO")
+
+      expect(code).to be_a(Qr::Code)
+      expect(code.kind).to eq(:rmqr)
+      expect(code.width).to eq(27)
+      expect(code.height).to eq(11)
+      expect(code.version).to eq(10)
+      expect(code.error_level).to eq("M")
+    end
+
+    it "honours a fixed size by name or as [height, width]" do
+      by_name = described_class.make_rmqr("HELLO", size: "R7x43")
+      by_dims = described_class.make_rmqr("HELLO", size: [7, 43])
+
+      expect([by_name.width, by_name.height]).to eq([43, 7])
+      expect([by_dims.width, by_dims.height]).to eq([43, 7])
+      expect(by_name.version).to eq(0)
+      expect(by_name.to_ascii).to eq(by_dims.to_ascii)
+    end
+
+    it "accepts a size name case-insensitively" do
+      expect(described_class.make_rmqr("HELLO", size: "r7x43").width).to eq(43)
+    end
+
+    it "honours the error correction level" do
+      code = described_class.make_rmqr("HELLO", error: "h")
+
+      expect(code.error_level).to eq("H")
+    end
+
+    it "signals an ECI assignment number" do
+      expect(described_class.make_rmqr("HELLO", eci: 26).decode.eci).to eq(26)
+    end
+
+    it "applies FNC1" do
+      expect(described_class.make_rmqr("HELLO", fnc1: :first).decode.fnc1).to eq("first")
+    end
+
+    it "round-trips through #decode" do
+      decoded = described_class.make_rmqr("HELLO").decode
+
+      expect(decoded.text).to eq("HELLO")
+      expect(decoded.segments.map { |s| [s.mode, s.text] }).to eq([[:alphanumeric, "HELLO"]])
+    end
+
+    it "raises Qr::Error for an error level rMQR does not support" do
+      expect { described_class.make_rmqr("HELLO", error: "l") }
+        .to raise_error(Qr::Error, /rMQR supports error-correction levels M and H only/)
+    end
+
+    it "raises Qr::Error when the data does not fit" do
+      expect { described_class.make_rmqr("A" * 500) }
+        .to raise_error(Qr::Error, "data does not fit into the symbol")
+    end
+
+    it "raises ArgumentError for an unknown size" do
+      expect { described_class.make_rmqr("HELLO", size: "R9x10") }
+        .to raise_error(ArgumentError, /unknown rMQR size/)
+      expect { described_class.make_rmqr("HELLO", size: [7, 43, 1]) }
+        .to raise_error(ArgumentError, /size must be \[height, width\]/)
+    end
+
+    it "is also available as Qr::Code.make_rmqr" do
+      expect(Qr::Code.make_rmqr("HELLO").kind).to eq(:rmqr)
+    end
+  end
+
+  describe ".make_structured" do
+    it "splits the text across the requested number of symbols" do
+      codes = described_class.make_structured("HELLO WORLD", 2)
+
+      expect(codes).to all(be_a(Qr::Code))
+      expect(codes.map(&:kind)).to eq([:qr, :qr])
+      expect(codes.map { |code| code.decode.text }).to eq(["HELLO ", "WORLD"])
+    end
+
+    it "carries the Structured Append header in every symbol" do
+      codes = described_class.make_structured("HELLO WORLD", 2)
+      headers = codes.map { |code| code.decode.structured_append }
+
+      expect(headers).to all(be_a(Qr::StructuredAppend))
+      expect(headers.map(&:index)).to eq([0, 1])
+      expect(headers.map(&:total)).to eq([2, 2])
+      expect(headers.map(&:parity)).to eq([32, 32])
+    end
+
+    it "accepts a single symbol" do
+      codes = described_class.make_structured("HELLO", 1)
+
+      expect(codes.size).to eq(1)
+      expect(codes.first.decode.text).to eq("HELLO")
+      expect(codes.first.decode.structured_append.total).to eq(1)
+    end
+
+    it "honours the encoding options" do
+      codes = described_class.make_structured("HELLO WORLD", 2, error: "h", eci: 26)
+      decoded = codes.first.decode
+
+      expect(codes.first.error_level).to eq("H")
+      expect(decoded.eci).to eq(26)
+      expect(decoded.structured_append.total).to eq(2)
+    end
+
+    it "raises Qr::Error for a symbol count outside 1..16" do
+      expect { described_class.make_structured("x", 0) }
+        .to raise_error(Qr::Error, /symbol count 0 is outside 1\.\.=16/)
+      expect { described_class.make_structured("x", 17) }
+        .to raise_error(Qr::Error, /symbol count 17 is outside 1\.\.=16/)
+    end
+
+    it "raises Qr::Error when the data does not fit the fixed version" do
+      expect { described_class.make_structured("A" * 100, 2, version: 1) }
+        .to raise_error(Qr::Error, "data does not fit into the symbol")
+    end
+
+    it "is also available as Qr::Code.make_structured" do
+      expect(Qr::Code.make_structured("HELLO", 1).size).to eq(1)
+    end
+  end
+
+  describe "Qr::Code#decode" do
+    it "decodes a QR Code back to its text and segments" do
+      decoded = described_class.make("HELLO WORLD").decode
+
+      expect(decoded).to be_a(Qr::Decoded)
+      expect(decoded.text).to eq("HELLO WORLD")
+      expect(decoded.eci).to be_nil
+      expect(decoded.fnc1).to be_nil
+      expect(decoded.structured_append).to be_nil
+      expect(decoded.segments).to all(be_a(Qr::Segment))
+      expect(decoded.segments.size).to eq(1)
+      expect(decoded.segments.first.mode).to eq(:alphanumeric)
+      expect(decoded.segments.first.text).to eq("HELLO WORLD")
+    end
+
+    it "decodes a Micro QR Code" do
+      decoded = described_class.make_micro("12345").decode
+
+      expect(decoded.text).to eq("12345")
+      expect(decoded.segments.map { |s| [s.mode, s.text] }).to eq([[:numeric, "12345"]])
+    end
+
+    it "reports the ECI assignment number" do
+      expect(described_class.make("HELLO WORLD", eci: 26).decode.eci).to eq(26)
+    end
+
+    it "returns byte segments as raw ASCII-8BIT bytes" do
+      segment = described_class.make("日本語").decode.segments.first
+
+      expect(segment.mode).to eq(:byte)
+      expect(segment.text.encoding).to eq(Encoding::ASCII_8BIT)
+      expect(segment.text.bytes).to eq("日本語".bytes)
+    end
+  end
+
   describe "error reporting" do
     it "defines Qr::Error as a StandardError subclass" do
       expect(Qr::Error).to be < StandardError

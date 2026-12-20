@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Qr — Ruby bindings for the `qr-core` QR Code (ISO/IEC 18004) encoder.
+# Qr — Ruby bindings for the `qr-core` QR Code (ISO/IEC 18004, ISO/IEC 23941)
+# encoder and decoder.
 #
 #   require "qr"
 #
@@ -11,8 +12,18 @@
 #   code.svg       # => "<svg ..."
 #   code.png       # => PNG bytes (ASCII-8BIT)
 #
-# The native extension (lib/qr/qr_ruby) defines Qr.make, Qr.make_micro,
-# Qr::Code and Qr::Error.
+#   decoded = code.decode
+#   decoded.text              # => "https://example.org"
+#   decoded.segments          # => [Qr::Segment, ...] (#mode, #text)
+#   decoded.structured_append # => Qr::StructuredAppend or nil
+#
+# Qr.make_micro encodes Micro QR Code; Qr.make_rmqr encodes rMQR
+# (ISO/IEC 23941); Qr.make_structured splits text across a Structured Append
+# sequence and returns an Array of Qr::Code.
+#
+# The native extension (lib/qr/qr_ruby) defines these functions and the
+# Qr::Code, Qr::Decoded, Qr::Segment, Qr::StructuredAppend and Qr::Error
+# classes.
 module Qr
   autoload :VERSION, "qr/version"
 end

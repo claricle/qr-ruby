@@ -196,7 +196,7 @@ dependencies = [
 [[package]]
 name = "qr-core"
 version = "0.1.0"
-source = "git+https://github.com/claricle/qr-rs?rev=27784a0aa984eccf21725efa6f771bc40721c857#27784a0aa984eccf21725efa6f771bc40721c857"
+source = "git+https://github.com/claricle/qr-rs?rev=ff8e524fcb946d0781a2973e6f53c26eeb4babde#ff8e524fcb946d0781a2973e6f53c26eeb4babde"
 dependencies = [
  "flate2",
 ]
