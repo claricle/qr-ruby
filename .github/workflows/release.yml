@@ -1,6 +1,6 @@
 name: release
 
-# Publishes the claricle-qr gem for every supported platform through the
+# Publishes the eikomatrix-qr gem for every supported platform through the
 # rb-sys-dock cross-gem matrix (oxidize-rb/actions/cross-gem), the
 # parsanol-ruby release layout: one precompiled native gem per platform
 # plus the plain ruby-platform SOURCE gem (compile on install). Versions
@@ -8,7 +8,7 @@ name: release
 # pushed to rubygems.org through Trusted Publishing (OIDC): the
 # rubygems/configure-rubygems-credentials step exchanges the Actions
 # id-token for a short-lived push credential. The gem's Trusted Publisher
-# entry on rubygems.org must allow owner=claricle, repo=qr-ruby,
+# entry on rubygems.org must allow owner=eikomatrix, repo=eikomatrix-qr-ruby,
 # workflow=release.yml.
 on:
   workflow_dispatch:

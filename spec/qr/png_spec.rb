@@ -26,7 +26,7 @@ describe Qr::Code do
       expect(png_dimensions(code.png(scale: 2, border: 1))).to eq([46, 46])
     end
 
-    it "matches the claricle-qr reference PNG for HELLO WORLD at EC M, mask 0" do
+    it "matches the eikomatrix-qr reference PNG for HELLO WORLD at EC M, mask 0" do
       expect(code.png).to eq(fixture_bytes("hello_world_ec_m_mask0.png"))
     end
 

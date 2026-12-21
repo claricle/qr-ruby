@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Installed-gem smoke test: runs AFTER `gem install pkg/claricle-qr-*.gem`
+# Installed-gem smoke test: runs AFTER `gem install pkg/eikomatrix-qr-*.gem`
 # (never from the source tree). Verifies the native extension loads and
 # the encoder round-trips a simple QR symbol.
 
@@ -14,5 +14,5 @@ abort "FAIL: expected kind :qr, got #{code.kind.inspect}" unless code.kind == :q
 abort "FAIL: svg output" unless code.svg.start_with?("<svg")
 abort "FAIL: png output" unless code.png.start_with?("\x89PNG".b)
 
-puts "PASS: claricle-qr #{Qr::VERSION} native extension loaded " \
+puts "PASS: eikomatrix-qr #{Qr::VERSION} native extension loaded " \
      "(#{code.kind} v#{code.version}, #{code.width}x#{code.height})"

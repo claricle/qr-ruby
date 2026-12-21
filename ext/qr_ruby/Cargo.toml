@@ -5,12 +5,12 @@ edition = "2021"
 rust-version = "1.85"
 authors = ["Ribose Inc. <open.source@ribose.com>"]
 license = "BSD-2-Clause"
-repository = "https://github.com/claricle/qr-ruby"
-description = "Ruby bindings for claricle-qr (QR Code model and encoder)"
+repository = "https://github.com/eikomatrix/eikomatrix-qr-ruby"
+description = "Ruby bindings for eikomatrix-qr (QR Code model and encoder)"
 
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
 magnus = "0.9"
-claricle-qr = "0.1.0"
+eikomatrix-qr = "0.1.0"
