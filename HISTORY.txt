@@ -1,3 +1,8 @@
+=== 0.1.4 / 2026-12-22
+
+* Namespace the Ruby API as Eikomatrix::Qr (lib/eikomatrix/qr.rb,
+  sig/eikomatrix/qr.rbs) and rename the gemspec to eikomatrix-qr.
+
 === Unreleased
 
 * Expose rMQR (ISO/IEC 23941), Structured Append, FNC1 and model-level
