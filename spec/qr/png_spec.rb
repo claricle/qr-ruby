@@ -2,8 +2,8 @@
 
 require "spec_helper"
 
-describe Qr::Code do
-  subject(:code) { Qr.make("HELLO WORLD", error: "M", mask: 0) }
+describe Eikomatrix::Qr::Code do
+  subject(:code) { Eikomatrix::Qr.make("HELLO WORLD", error: "M", mask: 0) }
 
   let(:png_signature) { "\x89PNG\r\n\x1a\n".b }
 

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "qr"
+require "eikomatrix/qr"
 
 SPEC_FIXTURES = File.expand_path("fixtures", __dir__)
 

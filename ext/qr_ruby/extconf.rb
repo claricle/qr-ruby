@@ -18,9 +18,10 @@ if RUBY_PLATFORM.include?("mingw") && rust_target.to_s.empty?
 end
 
 # The Rust extension targets the CRuby C API through rb_sys/magnus.
-# Install the compiled bundle under lib/qr/qr_ruby so `require "qr/qr_ruby"`
+# Install the compiled bundle under lib/eikomatrix/qr/qr_ruby so
+# `require "eikomatrix/qr/qr_ruby"`
 # resolves it.
-create_rust_makefile("qr/qr_ruby") do |r|
+create_rust_makefile("eikomatrix/qr/qr_ruby") do |r|
   # Create debug builds in dev, release in production
   r.profile = ENV.fetch("RB_SYS_CARGO_PROFILE", :dev).to_sym
 

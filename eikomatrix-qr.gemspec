@@ -2,7 +2,7 @@
 
 Gem::Specification.new do |spec|
   spec.name = "eikomatrix-qr"
-  spec.version = File.read(File.expand_path("lib/qr/version.rb", __dir__))
+  spec.version = File.read(File.expand_path("lib/eikomatrix/qr/version.rb", __dir__))
                     .slice(/VERSION\s*=\s*"([^"]+)"/, 1)
   spec.platform = Gem::Platform::RUBY
 

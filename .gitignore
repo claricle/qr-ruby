@@ -3,10 +3,10 @@
 /ext/qr_ruby/.rb-sys
 
 # Compiled native extension
-lib/qr/*.bundle
-lib/qr/*.so
-lib/qr/*.dylib
-lib/qr/*.dll
+lib/eikomatrix/qr/*.bundle
+lib/eikomatrix/qr/*.so
+lib/eikomatrix/qr/*.dylib
+lib/eikomatrix/qr/*.dll
 
 # Local extension build artifacts
 ext/qr_ruby/Makefile

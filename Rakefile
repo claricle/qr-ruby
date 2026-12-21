@@ -12,7 +12,7 @@ Dir.glob(File.expand_path("rakelib/*.rake", __dir__)).each { |r| load r }
 # oxidize-rb/actions/cross-gem action in .github/workflows): inside the
 # dock container RUBY_TARGET is set, which flips the rb-sys ExtensionTask
 # into cross mode and defines the native qr_ruby packaging tasks.
-# rake-compiler stages the prebuilt qr_ruby cdylib into lib/qr/, clears
+# rake-compiler stages the prebuilt qr_ruby cdylib into lib/eikomatrix/qr/, clears
 # spec.extensions (no compile on install) and rb-sys strips the rb_sys
 # dependency and the Rust sources from each platform gem. Locally,
 # `rake gem:native:any` keeps building the plain ruby-platform SOURCE gem

@@ -2,8 +2,8 @@
 
 require "spec_helper"
 
-describe Qr::Code do
-  subject(:code) { Qr.make("HELLO WORLD", error: "M", mask: 0) }
+describe Eikomatrix::Qr::Code do
+  subject(:code) { Eikomatrix::Qr.make("HELLO WORLD", error: "M", mask: 0) }
 
   describe "#matrix" do
     it "is a square array of rows of booleans" do

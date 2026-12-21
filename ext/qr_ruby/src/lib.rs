@@ -4,16 +4,16 @@
 //! The Ruby surface is the `Qr` module:
 //!
 //! ```ruby
-//! require "qr"
+//! require "eikomatrix/qr"
 //!
-//! code = Qr.make("HELLO WORLD", error: "m")
+//! code = Eikomatrix::Qr.make("HELLO WORLD", error: "m")
 //! code.width   # => 21
 //! code.matrix  # => array of rows of booleans (true = dark)
 //! code.svg     # => "<svg ..."
 //! code.png     # => PNG bytes (ASCII-8BIT)
 //! ```
 //!
-//! Errors from `eikomatrix-qr` are raised as `Qr::Error`; malformed option values
+//! Errors from `eikomatrix-qr` are raised as `Eikomatrix::Qr::Error`; malformed option values
 //! raise `TypeError` / `ArgumentError` in the usual Ruby way.
 
 use std::borrow::Cow;
@@ -32,12 +32,12 @@ use magnus::{
     Error, ExceptionClass, Integer, RArray, RHash, RString, Ruby, Symbol, Value,
 };
 
-/// A QR Code symbol: the module grid plus its metadata, returned by `Qr.make`
-/// or `Qr.make_micro`.
+/// A QR Code symbol: the module grid plus its metadata, returned by `Eikomatrix::Qr.make`
+/// or `Eikomatrix::Qr.make_micro`.
 ///
 /// The grid is the raw module matrix (row-major, `true` = dark); the quiet
 /// zone is metadata that the SVG and PNG projections apply.
-#[magnus::wrap(class = "Qr::Code", free_immediately, size)]
+#[magnus::wrap(class = "Eikomatrix::Qr::Code", free_immediately, size)]
 struct Code {
     matrix: QrMatrix,
 }
@@ -46,14 +46,15 @@ struct Code {
 // Error helpers
 // ---------------------------------------------------------------------------
 
-/// The `Qr::Error` class, or `RuntimeError` if someone removed the constant.
+/// The `Eikomatrix::Qr::Error` class, or `RuntimeError` if someone removed the constant.
 fn error_class(ruby: &Ruby) -> ExceptionClass {
-    ruby.define_module("Qr")
+    ruby.define_module("Eikomatrix")
+        .and_then(|module| module.define_module("Qr"))
         .and_then(|module| module.const_get::<_, ExceptionClass>("Error"))
         .unwrap_or_else(|_| ruby.exception_runtime_error())
 }
 
-/// An error from `eikomatrix-qr`, raised as `Qr::Error`.
+/// An error from `eikomatrix-qr`, raised as `Eikomatrix::Qr::Error`.
 fn qr_error(ruby: &Ruby, message: impl Into<Cow<'static, str>>) -> Error {
     Error::new(error_class(ruby), message)
 }
@@ -295,10 +296,10 @@ fn opt_rmqr_size(ruby: &Ruby, value: Option<Value>) -> Result<Option<RmqrSize>, 
 }
 
 // ---------------------------------------------------------------------------
-// Constructors: Qr.make / Qr.make_micro (also Qr::Code.make / .make_micro)
+// Constructors: Eikomatrix::Qr.make / Eikomatrix::Qr.make_micro (also Eikomatrix::Qr::Code.make / .make_micro)
 // ---------------------------------------------------------------------------
 
-/// `Qr.make(text, error: "m", version: nil, mask: nil, eci: nil, fnc1: nil) -> Qr::Code`
+/// `Eikomatrix::Qr.make(text, error: "m", version: nil, mask: nil, eci: nil, fnc1: nil) -> Eikomatrix::Qr::Code`
 fn make(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     let args = scan_args::<(String,), (), (), (), RHash, ()>(args)?;
     let (text,) = args.required;
@@ -331,7 +332,7 @@ fn make(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     Ok(Code { matrix })
 }
 
-/// `Qr.make_rmqr(text, error: nil, size: nil, eci: nil, fnc1: nil) -> Qr::Code`
+/// `Eikomatrix::Qr.make_rmqr(text, error: nil, size: nil, eci: nil, fnc1: nil) -> Eikomatrix::Qr::Code`
 fn make_rmqr(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     let args = scan_args::<(String,), (), (), (), RHash, ()>(args)?;
     let (text,) = args.required;
@@ -352,7 +353,7 @@ fn make_rmqr(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     Ok(Code { matrix })
 }
 
-/// `Qr.make_structured(text, symbols, error: nil, version: nil, mask: nil, eci: nil, fnc1: nil) -> Array<Qr::Code>`
+/// `Eikomatrix::Qr.make_structured(text, symbols, error: nil, version: nil, mask: nil, eci: nil, fnc1: nil) -> Array<Eikomatrix::Qr::Code>`
 fn make_structured(ruby: &Ruby, args: &[Value]) -> Result<RArray, Error> {
     let args = scan_args::<(String, Value), (), (), (), RHash, ()>(args)?;
     let (text, symbols_value) = args.required;
@@ -397,25 +398,25 @@ fn make_structured(ruby: &Ruby, args: &[Value]) -> Result<RArray, Error> {
 }
 
 // ---------------------------------------------------------------------------
-// Segment-mode encoding: Qr.make_segments / make_micro_segments /
+// Segment-mode encoding: Eikomatrix::Qr.make_segments / make_micro_segments /
 // make_rmqr_segments
 // ---------------------------------------------------------------------------
 
-/// The `Qr::Segment` objects of an Array, in order.
+/// The `Eikomatrix::Qr::Segment` objects of an Array, in order.
 fn collect_segments(ruby: &Ruby, array: RArray) -> Result<Vec<CoreSegment>, Error> {
     let mut segments = Vec::with_capacity(array.len());
     for index in 0..array.len() {
         let item: Value = array.entry(index as isize)?;
         let segment = Obj::<Segment>::try_convert(item)
-            .map_err(|_| type_error(ruby, format!("segments[{index}] must be a Qr::Segment")))?;
+            .map_err(|_| type_error(ruby, format!("segments[{index}] must be a Eikomatrix::Qr::Segment")))?;
         segments.push(segment.segment.clone());
     }
     Ok(segments)
 }
 
-/// `Qr.make_segments(segments, error: "m", version: nil, mask: nil, eci: nil, fnc1: nil) -> Qr::Code`
+/// `Eikomatrix::Qr.make_segments(segments, error: "m", version: nil, mask: nil, eci: nil, fnc1: nil) -> Eikomatrix::Qr::Code`
 ///
-/// Encodes an Array of `Qr::Segment` in the given order and modes; no
+/// Encodes an Array of `Eikomatrix::Qr::Segment` in the given order and modes; no
 /// automatic mode selection takes place.
 fn make_segments(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     let args = scan_args::<(RArray,), (), (), (), RHash, ()>(args)?;
@@ -450,7 +451,7 @@ fn make_segments(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     Ok(Code { matrix })
 }
 
-/// `Qr.make_micro_segments(segments, error: nil, version: nil, mask: nil) -> Qr::Code`
+/// `Eikomatrix::Qr.make_micro_segments(segments, error: nil, version: nil, mask: nil) -> Eikomatrix::Qr::Code`
 fn make_micro_segments(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     let args = scan_args::<(RArray,), (), (), (), RHash, ()>(args)?;
     let (segments,) = args.required;
@@ -472,7 +473,7 @@ fn make_micro_segments(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     Ok(Code { matrix })
 }
 
-/// `Qr.make_rmqr_segments(segments, error: nil, size: nil, eci: nil, fnc1: nil) -> Qr::Code`
+/// `Eikomatrix::Qr.make_rmqr_segments(segments, error: nil, size: nil, eci: nil, fnc1: nil) -> Eikomatrix::Qr::Code`
 fn make_rmqr_segments(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     let args = scan_args::<(RArray,), (), (), (), RHash, ()>(args)?;
     let (segments,) = args.required;
@@ -495,7 +496,7 @@ fn make_rmqr_segments(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     Ok(Code { matrix })
 }
 
-/// `Qr.make_micro(text, error: nil, version: nil, mask: nil) -> Qr::Code`
+/// `Eikomatrix::Qr.make_micro(text, error: nil, version: nil, mask: nil) -> Eikomatrix::Qr::Code`
 fn make_micro(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
     let args = scan_args::<(String,), (), (), (), RHash, ()>(args)?;
     let (text,) = args.required;
@@ -516,7 +517,7 @@ fn make_micro(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
 }
 
 // ---------------------------------------------------------------------------
-// Qr::Code methods
+// Eikomatrix::Qr::Code methods
 // ---------------------------------------------------------------------------
 
 fn kind_name(kind: SymbolKind) -> &'static str {
@@ -677,7 +678,7 @@ impl Code {
         Ok(ruby.str_from_slice(&to_png(&rb_self.matrix, &options)))
     }
 
-    /// Decode the symbol back to its payload (`Qr::Decoded`).
+    /// Decode the symbol back to its payload (`Eikomatrix::Qr::Decoded`).
     fn decode(ruby: &Ruby, rb_self: &Code) -> Result<DecodedCode, Error> {
         let decoded =
             eikomatrix_qr::decode(&rb_self.matrix).map_err(|e| qr_error(ruby, e.to_string()))?;
@@ -702,13 +703,13 @@ impl Code {
 }
 
 // ---------------------------------------------------------------------------
-// Qr::Decoded — the decoder result
+// Eikomatrix::Qr::Decoded — the decoder result
 // ---------------------------------------------------------------------------
 
 /// The Structured Append header of a decoded symbol: its position in the
 /// sequence, the sequence length and the parity byte shared by the sequence.
 #[derive(Clone, Copy)]
-#[magnus::wrap(class = "Qr::StructuredAppend", free_immediately, size)]
+#[magnus::wrap(class = "Eikomatrix::Qr::StructuredAppend", free_immediately, size)]
 struct StructuredAppendHeader {
     index: u8,
     total: u8,
@@ -732,10 +733,10 @@ impl StructuredAppendHeader {
     }
 }
 
-/// A data segment: the typed input for `Qr.make_segments`,
-/// `Qr.make_micro_segments` and `Qr.make_rmqr_segments`, and the element
-/// type of `Qr::Decoded#segments`.
-#[magnus::wrap(class = "Qr::Segment", free_immediately, size)]
+/// A data segment: the typed input for `Eikomatrix::Qr.make_segments`,
+/// `Eikomatrix::Qr.make_micro_segments` and `Eikomatrix::Qr.make_rmqr_segments`, and the element
+/// type of `Eikomatrix::Qr::Decoded#segments`.
+#[magnus::wrap(class = "Eikomatrix::Qr::Segment", free_immediately, size)]
 struct Segment {
     segment: CoreSegment,
 }
@@ -776,7 +777,7 @@ fn byte_content(ruby: &Ruby, value: Value, name: &str) -> Result<Vec<u8>, Error>
 }
 
 impl Segment {
-    /// `Qr::Segment.numeric(text)` — a numeric-mode segment (characters 0-9).
+    /// `Eikomatrix::Qr::Segment.numeric(text)` — a numeric-mode segment (characters 0-9).
     fn numeric(ruby: &Ruby, value: Value) -> Result<Segment, Error> {
         let text = coerce_string(ruby, value, "text")?;
         Ok(Segment {
@@ -784,7 +785,7 @@ impl Segment {
         })
     }
 
-    /// `Qr::Segment.alphanumeric(text)` — an alphanumeric-mode segment.
+    /// `Eikomatrix::Qr::Segment.alphanumeric(text)` — an alphanumeric-mode segment.
     fn alphanumeric(ruby: &Ruby, value: Value) -> Result<Segment, Error> {
         let text = coerce_string(ruby, value, "text")?;
         Ok(Segment {
@@ -792,7 +793,7 @@ impl Segment {
         })
     }
 
-    /// `Qr::Segment.byte(bytes)` — a byte-mode segment. `bytes` is a String
+    /// `Eikomatrix::Qr::Segment.byte(bytes)` — a byte-mode segment. `bytes` is a String
     /// (taken as raw bytes) or an Array of Integers in 0..255.
     fn byte(ruby: &Ruby, value: Value) -> Result<Segment, Error> {
         Ok(Segment {
@@ -800,7 +801,7 @@ impl Segment {
         })
     }
 
-    /// `Qr::Segment.kanji(bytes)` — a Kanji-mode segment carrying Shift JIS
+    /// `Eikomatrix::Qr::Segment.kanji(bytes)` — a Kanji-mode segment carrying Shift JIS
     /// double-byte pairs.
     fn kanji(ruby: &Ruby, value: Value) -> Result<Segment, Error> {
         Ok(Segment {
@@ -808,7 +809,7 @@ impl Segment {
         })
     }
 
-    /// `Qr::Segment.hanzi(bytes)` — a Hanzi-mode segment carrying GB 2312
+    /// `Eikomatrix::Qr::Segment.hanzi(bytes)` — a Hanzi-mode segment carrying GB 2312
     /// double-byte pairs.
     fn hanzi(ruby: &Ruby, value: Value) -> Result<Segment, Error> {
         Ok(Segment {
@@ -854,8 +855,8 @@ impl Segment {
     }
 }
 
-/// The decoded payload of a symbol, returned by `Qr::Code#decode`.
-#[magnus::wrap(class = "Qr::Decoded", free_immediately, size)]
+/// The decoded payload of a symbol, returned by `Eikomatrix::Qr::Code#decode`.
+#[magnus::wrap(class = "Eikomatrix::Qr::Decoded", free_immediately, size)]
 struct DecodedCode {
     text: String,
     segments: Vec<DecodedSegment>,
@@ -870,7 +871,7 @@ impl DecodedCode {
         self.text.clone()
     }
 
-    /// The decoded data segments in stream order, as `Qr::Segment` objects.
+    /// The decoded data segments in stream order, as `Eikomatrix::Qr::Segment` objects.
     fn segments(ruby: &Ruby, rb_self: &DecodedCode) -> Result<RArray, Error> {
         let array = ruby.ary_new_capa(rb_self.segments.len());
         for segment in &rb_self.segments {
@@ -892,7 +893,7 @@ impl DecodedCode {
         self.fnc1.clone()
     }
 
-    /// The `Qr::StructuredAppend` header when this is a Structured Append
+    /// The `Eikomatrix::Qr::StructuredAppend` header when this is a Structured Append
     /// symbol, else `nil`.
     fn structured_append(&self) -> Option<StructuredAppendHeader> {
         self.structured_append
@@ -905,7 +906,8 @@ impl DecodedCode {
 
 #[magnus::init]
 fn init(ruby: &Ruby) -> Result<(), Error> {
-    let qr = ruby.define_module("Qr")?;
+    let eikomatrix = ruby.define_module("Eikomatrix")?;
+    let qr = eikomatrix.define_module("Qr")?;
     qr.define_error("Error", ruby.exception_standard_error())?;
     let code = qr.define_class("Code", ruby.class_object())?;
     let decoded = qr.define_class("Decoded", ruby.class_object())?;

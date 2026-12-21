@@ -7,7 +7,9 @@
 * Expose typed segment-mode encoding: Qr.make_segments,
   Qr.make_micro_segments, Qr.make_rmqr_segments and the Qr::Segment
   numeric, alphanumeric, byte, kanji and hanzi constructors.
-* Ship RBS type signatures (sig/qr.rbs).
+* Ship RBS type signatures (sig/eikomatrix/qr.rbs).
+* Namespace the Ruby API as Eikomatrix::Qr (lib/eikomatrix/qr.rb) to reflect
+  the eikomatrix-qr package name.
 * Depend on the published `eikomatrix-qr` crate (renamed from `qr-core`) from
   crates.io instead of pinning a git revision.
 
