@@ -1,4 +1,4 @@
-=== Unreleased
+=== 0.1.4 / 2026-12-22
 
 * Expose rMQR (ISO/IEC 23941), Structured Append, FNC1 and model-level
   decoding: Qr.make_rmqr, Qr.make_structured, the fnc1 option, and
