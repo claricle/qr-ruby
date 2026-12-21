@@ -79,7 +79,7 @@ jobs:
           path: pkg/
       - name: Install and test gem
         run: |
-          gem install pkg/claricle-qr-*.gem --verbose
+          gem install pkg/eikomatrix-qr-*.gem --verbose
           ruby .github/scripts/test_installed_gem.rb
 
   smoke-linux-arm:
@@ -97,7 +97,7 @@ jobs:
           path: pkg/
       - name: Install and test gem
         run: |
-          gem install pkg/claricle-qr-*.gem --verbose
+          gem install pkg/eikomatrix-qr-*.gem --verbose
           ruby .github/scripts/test_installed_gem.rb
 
   smoke-macos-arm:
@@ -115,7 +115,7 @@ jobs:
           path: pkg/
       - name: Install and test gem
         run: |
-          gem install pkg/claricle-qr-*.gem --verbose
+          gem install pkg/eikomatrix-qr-*.gem --verbose
           ruby .github/scripts/test_installed_gem.rb
 
   smoke-macos-intel:
@@ -133,7 +133,7 @@ jobs:
           path: pkg/
       - name: Install and test gem
         run: |
-          gem install pkg/claricle-qr-*.gem --verbose
+          gem install pkg/eikomatrix-qr-*.gem --verbose
           ruby .github/scripts/test_installed_gem.rb
 
   smoke-windows:
@@ -151,7 +151,7 @@ jobs:
           path: pkg/
       - name: Install and test gem
         run: |
-          gem install pkg/claricle-qr-*.gem --verbose
+          gem install pkg/eikomatrix-qr-*.gem --verbose
           ruby .github/scripts/test_installed_gem.rb
 
   smoke-windows-arm:
@@ -169,7 +169,7 @@ jobs:
           path: pkg/
       - name: Install and test gem
         run: |
-          gem install pkg/claricle-qr-*.gem --verbose
+          gem install pkg/eikomatrix-qr-*.gem --verbose
           ruby .github/scripts/test_installed_gem.rb
 
   source:

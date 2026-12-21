@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 Gem::Specification.new do |spec|
-  spec.name = "claricle-qr"
+  spec.name = "eikomatrix-qr"
   spec.version = File.read(File.expand_path("lib/qr/version.rb", __dir__))
                     .slice(/VERSION\s*=\s*"([^"]+)"/, 1)
   spec.platform = Gem::Platform::RUBY
@@ -10,17 +10,17 @@ Gem::Specification.new do |spec|
   spec.email = ["open.source@ribose.com"]
 
   spec.summary = "QR Code (ISO/IEC 18004, ISO/IEC 23941) encoder and decoder with SVG and PNG output, in Ruby."
-  spec.description = "Ruby bindings for the claricle-qr Rust crate: encode and decode QR Code, " \
+  spec.description = "Ruby bindings for the eikomatrix-qr Rust crate: encode and decode QR Code, " \
                      "Micro QR Code and rMQR symbols, use FNC1 and Structured Append, inspect " \
                      "their module matrices, and render them to SVG and PNG."
-  spec.homepage = "https://github.com/claricle/qr-ruby"
+  spec.homepage = "https://github.com/eikomatrix/eikomatrix-qr-ruby"
   spec.license = "BSD-2-Clause"
 
   spec.metadata = {
-    "bug_tracker_uri" => "https://github.com/claricle/qr-ruby/issues",
-    "changelog_uri" => "https://github.com/claricle/qr-ruby/blob/main/HISTORY.txt",
-    "homepage_uri" => "https://github.com/claricle/qr-ruby",
-    "source_code_uri" => "https://github.com/claricle/qr-ruby",
+    "bug_tracker_uri" => "https://github.com/eikomatrix/eikomatrix-qr-ruby/issues",
+    "changelog_uri" => "https://github.com/eikomatrix/eikomatrix-qr-ruby/blob/main/HISTORY.txt",
+    "homepage_uri" => "https://github.com/eikomatrix/eikomatrix-qr-ruby",
+    "source_code_uri" => "https://github.com/eikomatrix/eikomatrix-qr-ruby",
     "rubygems_mfa_required" => "true",
   }
 
@@ -34,7 +34,7 @@ Gem::Specification.new do |spec|
     README.adoc
     Cargo.toml
     Cargo.lock
-    claricle-qr.gemspec
+    eikomatrix-qr.gemspec
   ]
   spec.files.reject! { |f| File.directory?(f) }
   # Cargo build trees are never gem content.

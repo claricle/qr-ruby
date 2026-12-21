@@ -3,7 +3,7 @@
 require "bundler/gem_tasks"
 require "rubygems/package_task"
 
-GEMSPEC = Gem::Specification.load(File.expand_path("claricle-qr.gemspec", __dir__))
+GEMSPEC = Gem::Specification.load(File.expand_path("eikomatrix-qr.gemspec", __dir__))
 
 Dir.glob(File.expand_path("rakelib/*.rake", __dir__)).each { |r| load r }
 
@@ -25,7 +25,7 @@ namespace :gem do
 
   desc "Define the gem task to build on any platform (compile on install)"
   task "platform:any" do
-    spec = Gem::Specification.load("claricle-qr.gemspec").dup
+    spec = Gem::Specification.load("eikomatrix-qr.gemspec").dup
     task = Gem::PackageTask.new(spec)
     task.define
   end

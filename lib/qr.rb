@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Qr — Ruby bindings for the `claricle-qr` QR Code (ISO/IEC 18004, ISO/IEC 23941)
+# Qr — Ruby bindings for the `eikomatrix-qr` QR Code (ISO/IEC 18004, ISO/IEC 23941)
 # encoder and decoder.
 #
 #   require "qr"

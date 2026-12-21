@@ -17,7 +17,7 @@ describe Qr do
       expect(code.quiet_zone).to eq(4)
     end
 
-    it "matches the claricle-qr reference matrix for HELLO WORLD at EC M, mask 0" do
+    it "matches the eikomatrix-qr reference matrix for HELLO WORLD at EC M, mask 0" do
       code = described_class.make("HELLO WORLD", error: "M", mask: 0)
 
       expect(code.mask).to eq(0)

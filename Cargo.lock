@@ -68,10 +68,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "claricle-qr"
+name = "eikomatrix-qr"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de3d9d709ea16669678bad5968b4a2c814e931e619d7e283ebebeb55948578a5"
+checksum = "460d275e7221fb077b25421f880982b0d1847761b0049cd76c25f6be452db812"
 dependencies = [
  "flate2",
 ]
@@ -206,7 +206,7 @@ dependencies = [
 name = "qr_ruby"
 version = "0.1.0"
 dependencies = [
- "claricle-qr",
+ "eikomatrix-qr",
  "magnus",
 ]
 

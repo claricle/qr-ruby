@@ -1,4 +1,4 @@
-# Type signatures for the claricle-qr gem (claricle-qr bindings via Magnus).
+# Type signatures for the eikomatrix-qr gem (eikomatrix-qr bindings via Magnus).
 module Qr
   VERSION: String
 
