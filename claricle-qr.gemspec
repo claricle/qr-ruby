@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
   spec.email = ["open.source@ribose.com"]
 
   spec.summary = "QR Code (ISO/IEC 18004, ISO/IEC 23941) encoder and decoder with SVG and PNG output, in Ruby."
-  spec.description = "Ruby bindings for the qr-core Rust crate: encode and decode QR Code, " \
+  spec.description = "Ruby bindings for the claricle-qr Rust crate: encode and decode QR Code, " \
                      "Micro QR Code and rMQR symbols, use FNC1 and Structured Append, inspect " \
                      "their module matrices, and render them to SVG and PNG."
   spec.homepage = "https://github.com/claricle/qr-ruby"

@@ -1,6 +1,6 @@
 = claricle-qr
 
-Ruby bindings for the https://github.com/claricle/qr-rs[`qr-core`] QR Code
+Ruby bindings for the https://github.com/claricle/qr-rs[`claricle-qr`] QR Code
 encoder and decoder (ISO/IEC 18004 QR Code and Micro QR Code, ISO/IEC 23941
 rMQR), via https://github.com/matsadler/magnus[magnus].
 
@@ -205,7 +205,7 @@ the complete message).
 === Errors
 
 Encoding failures raise `Qr::Error` (a `StandardError`) carrying the
-`qr-core` message:
+`claricle-qr` message:
 
 [source,ruby]
 ----
@@ -241,9 +241,9 @@ bundle exec rake compile   # builds ext/qr_ruby, installs lib/qr/qr_ruby.bundle
 bundle exec rake spec      # runs the RSpec suite
 ----
 
-The native extension is a Magnus crate in `ext/qr_ruby`, pinned to a
-`qr-core` revision from https://github.com/claricle/qr-rs[claricle/qr-rs]
-(`qr-core` is not yet published on crates.io).
+The native extension is a Magnus crate in `ext/qr_ruby` over the
+https://crates.io/crates/claricle-qr[`claricle-qr`] crate (published from
+https://github.com/claricle/qr-rs[claricle/qr-rs]).
 
 == License
 
