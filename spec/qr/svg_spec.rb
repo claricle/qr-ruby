@@ -2,8 +2,8 @@
 
 require "spec_helper"
 
-describe Qr::Code do
-  subject(:code) { Qr.make("HELLO WORLD", error: "M", mask: 0) }
+describe Eikomatrix::Qr::Code do
+  subject(:code) { Eikomatrix::Qr.make("HELLO WORLD", error: "M", mask: 0) }
 
   describe "#svg" do
     it "returns an SVG document with the default options" do

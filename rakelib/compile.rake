@@ -7,5 +7,5 @@ gemspec = defined?(GEMSPEC) ? GEMSPEC : Gem::Specification.load(
 )
 
 RbSys::ExtensionTask.new("qr_ruby", gemspec) do |ext|
-  ext.lib_dir = "lib/qr"
+  ext.lib_dir = "lib/eikomatrix/qr"
 end

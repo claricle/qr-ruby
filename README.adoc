@@ -18,16 +18,16 @@ Or in a Gemfile:
 gem "eikomatrix-qr"
 ----
 
-The gem is named `eikomatrix-qr`; the library is loaded with `require "qr"`
+The gem is named `eikomatrix-qr`; the library is loaded with `require "eikomatrix/qr"`
 (`require "eikomatrix-qr"` works too).
 
 == Usage
 
 [source,ruby]
 ----
-require "qr"
+require "eikomatrix/qr"
 
-code = Qr.make("HELLO WORLD", error: "m")
+code = Eikomatrix::Qr.make("HELLO WORLD", error: "m")
 code.version      # => 1
 code.width        # => 21
 code.height       # => 21
@@ -44,13 +44,13 @@ code.modules                # flat Array<Boolean>, row-major
 code.to_ascii               # "#######...#.#...\n..."
 ----
 
-`Qr::Code#matrix` returns the raw module grid as an Array of rows of
+`Eikomatrix::Qr::Code#matrix` returns the raw module grid as an Array of rows of
 booleans (`true` = dark module), without the quiet zone. `to_ascii` renders
 the same grid as text (`#` dark, `.` light), one line per row.
 
 === Encoding options
 
-`Qr.make(text, error: "m", version: nil, mask: nil, eci: nil, fnc1: nil)`
+`Eikomatrix::Qr.make(text, error: "m", version: nil, mask: nil, eci: nil, fnc1: nil)`
 
 `error` is the error-correction level: `"L"`, `"M"`, `"Q"` or `"H"`
 (case-insensitive; a Symbol works too) and defaults to `"M"`. `version`
@@ -64,9 +64,9 @@ a single ASCII letter `"A"`-`"Z"` / `"a"`-`"z"`.
 
 [source,ruby]
 ----
-code = Qr.make("https://example.org", error: "h", version: 4)
-gs1  = Qr.make("0104012345678901", fnc1: :first)
-aim  = Qr.make("https://example.org", fnc1: "12")
+code = Eikomatrix::Qr.make("https://example.org", error: "h", version: 4)
+gs1  = Eikomatrix::Qr.make("0104012345678901", fnc1: :first)
+aim  = Eikomatrix::Qr.make("https://example.org", fnc1: "12")
 ----
 
 === SVG and PNG projections
@@ -95,18 +95,18 @@ SVG colours are passed through as strings and may be any valid SVG colour
 
 === Micro QR
 
-`Qr.make_micro(text, error: nil, version: nil, mask: nil)` returns a Micro
-QR Code (M1-M4) as the same `Qr::Code` object.
+`Eikomatrix::Qr.make_micro(text, error: nil, version: nil, mask: nil)` returns a Micro
+QR Code (M1-M4) as the same `Eikomatrix::Qr::Code` object.
 
 [source,ruby]
 ----
-code = Qr.make_micro("12345")
+code = Eikomatrix::Qr.make_micro("12345")
 code.kind          # => :micro_qr
 code.version       # => 1 (M1)
 code.error_level   # => nil (M1 has no error correction)
 code.width         # => 11
 
-code = Qr.make_micro("12345", version: 2, error: "L")
+code = Eikomatrix::Qr.make_micro("12345", version: 2, error: "L")
 code.width         # => 13
 ----
 
@@ -115,37 +115,37 @@ version picks its default (none for M1, L for M2-M4).
 
 === rMQR
 
-`Qr.make_rmqr(text, error: nil, size: nil, eci: nil, fnc1: nil)` returns a
-rectangular Micro QR Code (ISO/IEC 23941) as a `Qr::Code` with
+`Eikomatrix::Qr.make_rmqr(text, error: nil, size: nil, eci: nil, fnc1: nil)` returns a
+rectangular Micro QR Code (ISO/IEC 23941) as a `Eikomatrix::Qr::Code` with
 `kind == :rmqr`.
 
 [source,ruby]
 ----
-code = Qr.make_rmqr("HELLO")
+code = Eikomatrix::Qr.make_rmqr("HELLO")
 code.kind      # => :rmqr
 code.width     # => 27 (the smallest-area size that fits)
 code.height    # => 11
 code.version   # => 10 (the rMQR version indicator, 0-31)
 
-code = Qr.make_rmqr("HELLO", error: "h", size: "R7x43")
+code = Eikomatrix::Qr.make_rmqr("HELLO", error: "h", size: "R7x43")
 code.width     # => 43
 code.height    # => 7
-code = Qr.make_rmqr("HELLO", size: [9, 59])   # same as size: "R9x59"
+code = Eikomatrix::Qr.make_rmqr("HELLO", size: [9, 59])   # same as size: "R9x59"
 ----
 
 `error` is `"M"` (default) or `"H"`. `size` is an rMQR size name such as
 `"R7x43"` or a `[height, width]` Array; without it the smallest-area size
-that fits is chosen. `eci` and `fnc1` work as for `Qr.make`.
+that fits is chosen. `eci` and `fnc1` work as for `Eikomatrix::Qr.make`.
 
 === Structured Append
 
-`Qr.make_structured(text, symbols, error: nil, version: nil, mask: nil,
+`Eikomatrix::Qr.make_structured(text, symbols, error: nil, version: nil, mask: nil,
 eci: nil, fnc1: nil)` splits `text` across `symbols` (1-16) symbols and
-returns an Array of `Qr::Code`.
+returns an Array of `Eikomatrix::Qr::Code`.
 
 [source,ruby]
 ----
-codes = Qr.make_structured("A" * 100, 3)
+codes = Eikomatrix::Qr.make_structured("A" * 100, 3)
 codes.size                          # => 3
 codes[0].decode.structured_append.index  # => 0
 codes[0].decode.structured_append.total  # => 3
@@ -153,65 +153,65 @@ codes[0].decode.structured_append.total  # => 3
 
 === Segment-mode encoding
 
-`Qr.make_segments(segments, error: "m", version: nil, mask: nil, eci: nil,
-fnc1: nil)` encodes an explicit list of `Qr::Segment` objects in the given
+`Eikomatrix::Qr.make_segments(segments, error: "m", version: nil, mask: nil, eci: nil,
+fnc1: nil)` encodes an explicit list of `Eikomatrix::Qr::Segment` objects in the given
 modes instead of letting the encoder pick modes automatically:
 
 [source,ruby]
 ----
-numeric = Qr::Segment.numeric("12345")            # digits 0-9
-alphanumeric = Qr::Segment.alphanumeric("HELLO")  # the alphanumeric alphabet
-byte = Qr::Segment.byte("12345")                  # raw bytes: String or Array<Integer>
-kanji = Qr::Segment.kanji("\x93\x5F".b)           # Shift JIS double-byte pairs
-hanzi = Qr::Segment.hanzi([0xB5, 0xE3])           # GB 2312 double-byte pairs
+numeric = Eikomatrix::Qr::Segment.numeric("12345")            # digits 0-9
+alphanumeric = Eikomatrix::Qr::Segment.alphanumeric("HELLO")  # the alphanumeric alphabet
+byte = Eikomatrix::Qr::Segment.byte("12345")                  # raw bytes: String or Array<Integer>
+kanji = Eikomatrix::Qr::Segment.kanji("\x93\x5F".b)           # Shift JIS double-byte pairs
+hanzi = Eikomatrix::Qr::Segment.hanzi([0xB5, 0xE3])           # GB 2312 double-byte pairs
 
 numeric.mode    # => :numeric
 numeric.text    # => "12345"
 numeric.bytes   # => [49, 50, 51, 52, 53]
 
-code = Qr.make_segments([numeric, alphanumeric])
+code = Eikomatrix::Qr.make_segments([numeric, alphanumeric])
 code.decode.text # => "12345HELLO"
 ----
 
-`Qr.make_micro_segments(segments, error: nil, version: nil, mask: nil)` and
-`Qr.make_rmqr_segments(segments, error: nil, size: nil, eci: nil,
+`Eikomatrix::Qr.make_micro_segments(segments, error: nil, version: nil, mask: nil)` and
+`Eikomatrix::Qr.make_rmqr_segments(segments, error: nil, size: nil, eci: nil,
 fnc1: nil)` take the same segment list for Micro QR Code and rMQR. The
 segment content is validated when encoding: a character outside the
-segment's mode or an odd-length Kanji/Hanzi byte pair raises `Qr::Error`.
+segment's mode or an odd-length Kanji/Hanzi byte pair raises `Eikomatrix::Qr::Error`.
 
 === Decoding
 
-`Qr::Code#decode` decodes a QR Code, Micro QR Code or rMQR symbol back to a
-`Qr::Decoded`:
+`Eikomatrix::Qr::Code#decode` decodes a QR Code, Micro QR Code or rMQR symbol back to a
+`Eikomatrix::Qr::Decoded`:
 
 [source,ruby]
 ----
-decoded = Qr.make("HELLO WORLD").decode
+decoded = Eikomatrix::Qr.make("HELLO WORLD").decode
 decoded.text               # => "HELLO WORLD"
 decoded.eci                # => nil (the last ECI assignment number, if any)
 decoded.fnc1               # => nil ("first", or the Application Indicator)
-decoded.structured_append  # => nil (a Qr::StructuredAppend, or nil)
-decoded.segments           # => [Qr::Segment(mode: :alphanumeric, text: "HELLO WORLD")]
+decoded.structured_append  # => nil (a Eikomatrix::Qr::StructuredAppend, or nil)
+decoded.segments           # => [Eikomatrix::Qr::Segment(mode: :alphanumeric, text: "HELLO WORLD")]
 ----
 
-`Qr::Segment#mode` is `:numeric`, `:alphanumeric`, `:byte`, `:kanji` or
+`Eikomatrix::Qr::Segment#mode` is `:numeric`, `:alphanumeric`, `:byte`, `:kanji` or
 `:hanzi`; `#text` is a UTF-8 String for numeric and alphanumeric segments
 and the raw bytes (ASCII-8BIT) for byte, kanji and hanzi segments; `#bytes`
 returns the content as an Array of byte values (0-255).
-`Qr::StructuredAppend` exposes `index` (zero-based position in the
+`Eikomatrix::Qr::StructuredAppend` exposes `index` (zero-based position in the
 sequence), `total` (sequence length) and `parity` (the XOR parity byte of
 the complete message).
 
 === Errors
 
-Encoding failures raise `Qr::Error` (a `StandardError`) carrying the
+Encoding failures raise `Eikomatrix::Qr::Error` (a `StandardError`) carrying the
 `eikomatrix-qr` message:
 
 [source,ruby]
 ----
 begin
-  Qr.make("x", version: 41)
-rescue Qr::Error => e
+  Eikomatrix::Qr.make("x", version: 41)
+rescue Eikomatrix::Qr::Error => e
   e.message # => "invalid version 41"
 end
 ----
@@ -221,7 +221,7 @@ example an unknown SVG `shape` or PNG colour) raise `ArgumentError`.
 
 === Typing (RBS)
 
-The gem ships RBS signatures in `sig/qr.rbs` covering the full API
+The gem ships RBS signatures in `sig/eikomatrix/qr.rbs` covering the full API
 (including symbol-literal return types such as `:qr | :micro_qr | :rmqr`
 and `:numeric | :alphanumeric | :byte | :kanji | :hanzi`), so RBS-based
 type checkers (Steep, `rbs` CLI) see the complete interface. Validate
@@ -237,7 +237,7 @@ rbs -I sig validate
 [source,bash]
 ----
 bundle install
-bundle exec rake compile   # builds ext/qr_ruby, installs lib/qr/qr_ruby.bundle
+bundle exec rake compile   # builds ext/qr_ruby, installs lib/eikomatrix/qr/qr_ruby.bundle
 bundle exec rake spec      # runs the RSpec suite
 ----
 
