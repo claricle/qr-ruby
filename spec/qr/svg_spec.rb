@@ -20,7 +20,7 @@ describe Qr::Code do
       expect(svg).to end_with("</svg>\n")
     end
 
-    it "matches the qr-core reference SVG for HELLO WORLD at EC M, mask 0" do
+    it "matches the claricle-qr reference SVG for HELLO WORLD at EC M, mask 0" do
       expect(code.svg).to eq(fixture_text("hello_world_ec_m_mask0.svg"))
     end
 

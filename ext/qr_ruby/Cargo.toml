@@ -6,12 +6,11 @@ rust-version = "1.85"
 authors = ["Ribose Inc. <open.source@ribose.com>"]
 license = "BSD-2-Clause"
 repository = "https://github.com/claricle/qr-ruby"
-description = "Ruby bindings for qr-core (QR Code model and encoder)"
+description = "Ruby bindings for claricle-qr (QR Code model and encoder)"
 
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
 magnus = "0.9"
-# qr-core is not on crates.io yet: pin the exact qr-rs main revision.
-qr-core = { git = "https://github.com/claricle/qr-rs", rev = "ff8e524fcb946d0781a2973e6f53c26eeb4babde" }
+claricle-qr = "0.1.0"

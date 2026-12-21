@@ -8,6 +8,8 @@
   Qr.make_micro_segments, Qr.make_rmqr_segments and the Qr::Segment
   numeric, alphanumeric, byte, kanji and hanzi constructors.
 * Ship RBS type signatures (sig/qr.rbs).
+* Depend on the published `claricle-qr` crate (renamed from `qr-core`) from
+  crates.io instead of pinning a git revision.
 
 === 0.1.3 / 2026-12-20
 

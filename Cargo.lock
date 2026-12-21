@@ -68,6 +68,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "claricle-qr"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "de3d9d709ea16669678bad5968b4a2c814e931e619d7e283ebebeb55948578a5"
+dependencies = [
+ "flate2",
+]
+
+[[package]]
 name = "crc32fast"
 version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -194,19 +203,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "qr-core"
-version = "0.1.0"
-source = "git+https://github.com/claricle/qr-rs?rev=ff8e524fcb946d0781a2973e6f53c26eeb4babde#ff8e524fcb946d0781a2973e6f53c26eeb4babde"
-dependencies = [
- "flate2",
-]
-
-[[package]]
 name = "qr_ruby"
 version = "0.1.0"
 dependencies = [
+ "claricle-qr",
  "magnus",
- "qr-core",
 ]
 
 [[package]]

@@ -1,4 +1,4 @@
-//! Ruby bindings for `qr-core`: QR Code (ISO/IEC 18004) encoding, matrix
+//! Ruby bindings for `claricle-qr`: QR Code (ISO/IEC 18004) encoding, matrix
 //! access, and SVG / PNG projections.
 //!
 //! The Ruby surface is the `Qr` module:
@@ -13,23 +13,23 @@
 //! code.png     # => PNG bytes (ASCII-8BIT)
 //! ```
 //!
-//! Errors from `qr-core` are raised as `Qr::Error`; malformed option values
+//! Errors from `claricle-qr` are raised as `Qr::Error`; malformed option values
 //! raise `TypeError` / `ArgumentError` in the usual Ruby way.
 
 use std::borrow::Cow;
 
+use claricle_qr::{
+    encode_micro_segments, encode_micro_with, encode_rmqr_segments, encode_rmqr_with,
+    encode_segments, encode_structured, encode_with, to_png, to_svg, ApplicationIndicator,
+    DecodedSegment, EcLevel, EncodeOptions, Fnc1, MicroOptions, ModuleShape, PngOptions, QrMatrix,
+    RmqrOptions, RmqrSize, Segment as CoreSegment, SvgOptions, SymbolKind,
+};
 use magnus::{
     function, method,
     prelude::*,
     scan_args::{get_kwargs, scan_args},
     typed_data::Obj,
     Error, ExceptionClass, Integer, RArray, RHash, RString, Ruby, Symbol, Value,
-};
-use qr_core::{
-    encode_micro_segments, encode_micro_with, encode_rmqr_segments, encode_rmqr_with,
-    encode_segments, encode_structured, encode_with, to_png, to_svg, ApplicationIndicator,
-    DecodedSegment, EcLevel, EncodeOptions, Fnc1, MicroOptions, ModuleShape, PngOptions, QrMatrix,
-    RmqrOptions, RmqrSize, Segment as CoreSegment, SvgOptions, SymbolKind,
 };
 
 /// A QR Code symbol: the module grid plus its metadata, returned by `Qr.make`
@@ -53,7 +53,7 @@ fn error_class(ruby: &Ruby) -> ExceptionClass {
         .unwrap_or_else(|_| ruby.exception_runtime_error())
 }
 
-/// An error from `qr-core`, raised as `Qr::Error`.
+/// An error from `claricle-qr`, raised as `Qr::Error`.
 fn qr_error(ruby: &Ruby, message: impl Into<Cow<'static, str>>) -> Error {
     Error::new(error_class(ruby), message)
 }
@@ -110,7 +110,7 @@ fn opt_ec_level(ruby: &Ruby, value: Option<Value>) -> Result<Option<EcLevel>, Er
     }
 }
 
-/// An optional integer, with the qr-core style `invalid <name> <n>` message
+/// An optional integer, with the claricle-qr style `invalid <name> <n>` message
 /// when it does not fit the target width.
 fn opt_int<T>(ruby: &Ruby, value: Option<Value>, name: &str) -> Result<Option<T>, Error>
 where
@@ -680,7 +680,7 @@ impl Code {
     /// Decode the symbol back to its payload (`Qr::Decoded`).
     fn decode(ruby: &Ruby, rb_self: &Code) -> Result<DecodedCode, Error> {
         let decoded =
-            qr_core::decode(&rb_self.matrix).map_err(|e| qr_error(ruby, e.to_string()))?;
+            claricle_qr::decode(&rb_self.matrix).map_err(|e| qr_error(ruby, e.to_string()))?;
         let fnc1 = decoded.fnc1.map(|fnc1| match fnc1 {
             Fnc1::FirstPosition => "first".to_string(),
             Fnc1::SecondPosition(indicator) => indicator.to_string(),
@@ -740,7 +740,7 @@ struct Segment {
     segment: CoreSegment,
 }
 
-/// The qr-core segment behind a decoded segment.
+/// The claricle-qr segment behind a decoded segment.
 fn core_segment(segment: &DecodedSegment) -> CoreSegment {
     match segment {
         DecodedSegment::Numeric(text) => CoreSegment::Numeric(text.clone()),
