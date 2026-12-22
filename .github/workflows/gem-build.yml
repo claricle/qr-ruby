@@ -62,7 +62,12 @@ jobs:
         id: cross-gem
         with:
           platform: ${{ matrix.ruby-platform }}
-          ruby-versions: "3.2,3.3,3.4,4.0,4.1"
+          # 4.1 is left out on the two mingw platforms: magnus 0.9.4's
+          # debug.rs passes `index as c_long` (i32 there) while Ruby 4.1
+          # declares rb_len_t as int64_t on 64-bit mingw
+          # (SIZEOF_RB_LEN_T=8), so it does not compile (E0308). Keep
+          # them on 3.2-4.0 until a magnus release handles rb_len_t.
+          ruby-versions: "${{ (matrix.ruby-platform == 'x64-mingw-ucrt' || matrix.ruby-platform == 'aarch64-mingw-ucrt') && '3.2,3.3,3.4,4.0' || '3.2,3.3,3.4,4.0,4.1' }}"
 
       - uses: actions/upload-artifact@v4
         with:
