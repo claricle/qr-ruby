@@ -1,8 +1,9 @@
 name: release
 
 # Publishes the eikomatrix-qr gem for every supported platform through the
-# rb-sys-dock cross-gem matrix (oxidize-rb/actions/cross-gem), the
-# parsanol-ruby release layout: one precompiled native gem per platform
+# rb-sys-dock cross-gem matrix (.github/actions/cross-gem-rc2, on
+# rake-compiler-dock 1.13.0.rc2), the parsanol-ruby release layout: one
+# precompiled native gem per platform
 # plus the plain ruby-platform SOURCE gem (compile on install). Versions
 # are bumped in lib/eikomatrix/qr/version.rb before dispatching; every pkg/*.gem is
 # pushed to rubygems.org through Trusted Publishing (OIDC): the
@@ -58,11 +59,21 @@ jobs:
         with:
           ruby-version: "3.4"
 
-      - uses: oxidize-rb/actions/cross-gem@v1.5.0
+      # Cross build on rake-compiler-dock 1.13.0.rc2 (adds Ruby 4.1) via
+      # the local cross-gem-rc2 action: rb_sys 0.9.130 pins
+      # rake-compiler-dock = 1.12.0 and upstream oxidize-rb/rb-sys#816 is
+      # rc1 only, so that action swaps in rc2 and rebuilds the rb-sys
+      # image on the rc2 base.
+      - uses: ./.github/actions/cross-gem-rc2
         id: cross-gem
         with:
           platform: ${{ matrix.ruby-platform }}
-          ruby-versions: "3.2,3.3,3.4,4.0"
+          # 4.1 is left out on the two mingw platforms: magnus 0.9.4's
+          # debug.rs passes `index as c_long` (i32 there) while Ruby 4.1
+          # declares rb_len_t as int64_t on 64-bit mingw
+          # (SIZEOF_RB_LEN_T=8), so it does not compile (E0308). Keep
+          # them on 3.2-4.0 until a magnus release handles rb_len_t.
+          ruby-versions: "${{ (matrix.ruby-platform == 'x64-mingw-ucrt' || matrix.ruby-platform == 'aarch64-mingw-ucrt') && '3.2,3.3,3.4,4.0' || '3.2,3.3,3.4,4.0,4.1' }}"
 
       - uses: actions/upload-artifact@v4
         with:
