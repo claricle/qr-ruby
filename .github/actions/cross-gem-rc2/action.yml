@@ -158,6 +158,13 @@ runs:
         # the rb-sys rc branch pairs with it.
         sed -i 's|rubygems_version="3.5.23"|rubygems_version="4.1.1"|; s|bundler_version="2.5.23"|bundler_version="4.1.1"|' \
           "$context/docker/setup/rubygems.sh"
+        # The rc darwin base image no longer ships `file`, which
+        # osxcross-shebang.sh needs to add shebangs to the osxcross wrappers.
+        case "$PLATFORM" in
+          *-darwin)
+            sed -i 's|install_packages libclang-dev clang|install_packages libclang-dev clang file|' "$dockerfile"
+            ;;
+        esac
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v4

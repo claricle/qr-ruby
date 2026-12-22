@@ -208,6 +208,7 @@ version = "0.1.0"
 dependencies = [
  "eikomatrix-qr",
  "magnus",
+ "rb-sys",
 ]
 
 [[package]]
