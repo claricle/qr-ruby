@@ -18,12 +18,14 @@
 
 use std::borrow::Cow;
 
+use eikomatrix::{FromMatrix, Matrix};
 use eikomatrix_qr::{
     encode_micro_segments, encode_micro_with, encode_rmqr_segments, encode_rmqr_with,
     encode_segments, encode_structured, encode_with, to_png, to_svg, ApplicationIndicator,
     DecodedSegment, EcLevel, EncodeOptions, Fnc1, MicroOptions, ModuleShape, PngOptions, QrMatrix,
     RmqrOptions, RmqrSize, Segment as CoreSegment, SvgOptions, SymbolKind,
 };
+use magnus::value::{Qfalse, Qtrue};
 use magnus::{
     function, method,
     prelude::*,
@@ -517,6 +519,164 @@ fn make_micro(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
 }
 
 // ---------------------------------------------------------------------------
+// Building a symbol from a module grid
+// ---------------------------------------------------------------------------
+
+/// `Eikomatrix::Qr::Code.from_matrix(rows) -> Eikomatrix::Qr::Code`
+///
+/// Builds a symbol from a module grid: an Array of rows of booleans
+/// (`true` = dark), as `Code#matrix` returns. The symbol family, version,
+/// error-correction level and mask are read from the grid's format and
+/// version information (the Rust crate's `QrMatrix::from_matrix` over the
+/// `eikomatrix::Matrix` super-model); raises `Eikomatrix::Qr::Error` when the
+/// grid carries none.
+fn from_matrix(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
+    let args = scan_args::<(Value,), (), (), (), (), ()>(args)?;
+    let (rows,) = args.required;
+    let (width, height, modules) = parse_matrix_rows(ruby, rows)?;
+    code_from_grid(ruby, width, height, modules)
+}
+
+/// `Eikomatrix::Qr::Code.from_ascii(text) -> Eikomatrix::Qr::Code`
+///
+/// Builds a symbol from its module grid in the ASCII form `Code#to_ascii`
+/// emits: one line per row, `#` dark and `.` light.
+fn from_ascii(ruby: &Ruby, args: &[Value]) -> Result<Code, Error> {
+    let args = scan_args::<(Value,), (), (), (), (), ()>(args)?;
+    let (text_value,) = args.required;
+    let text = coerce_string(ruby, text_value, "text")?;
+    let (width, height, modules) = parse_ascii_grid(ruby, &text)?;
+    code_from_grid(ruby, width, height, modules)
+}
+
+/// Projects the module grid through the `eikomatrix::Matrix` super-model
+/// (`QrMatrix::from_matrix`) and returns the symbol.
+fn code_from_grid(
+    ruby: &Ruby,
+    width: usize,
+    height: usize,
+    modules: Vec<bool>,
+) -> Result<Code, Error> {
+    let quiet_zone = expected_quiet_zone(ruby, width, height)?;
+    let matrix = Matrix::new(width, height, modules, quiet_zone)
+        .map_err(|report| qr_error(ruby, report.to_string()))?;
+    let qr = QrMatrix::from_matrix(&matrix).map_err(|report| qr_error(ruby, report.to_string()))?;
+    Ok(Code { matrix: qr })
+}
+
+/// The quiet zone `QrMatrix::from_matrix` expects for a grid of this extent
+/// (4 for QR Code, 2 for Micro QR Code and rMQR), or `Eikomatrix::Qr::Error`
+/// when the extent matches no supported symbol family.
+fn expected_quiet_zone(ruby: &Ruby, width: usize, height: usize) -> Result<u8, Error> {
+    if width == height && (21..=177).contains(&width) && (width - 17) % 4 == 0 {
+        return Ok(4);
+    }
+    if width == height && matches!(width, 11 | 13 | 15 | 17) {
+        return Ok(2);
+    }
+    if let (Ok(h), Ok(w)) = (u8::try_from(height), u8::try_from(width)) {
+        if RmqrSize::from_dimensions(h, w).is_some() {
+            return Ok(2);
+        }
+    }
+    Err(qr_error(
+        ruby,
+        format!("grid {width}x{height} matches no supported QR symbol family"),
+    ))
+}
+
+/// A module grid given as an Array of rows of booleans.
+fn parse_matrix_rows(ruby: &Ruby, value: Value) -> Result<(usize, usize, Vec<bool>), Error> {
+    let rows = RArray::from_value(value)
+        .ok_or_else(|| type_error(ruby, "matrix must be an Array of rows of booleans"))?;
+    let height = rows.len();
+    if height == 0 {
+        return Err(arg_error(ruby, "matrix must have at least one row"));
+    }
+    let mut width = 0usize;
+    let mut modules = Vec::new();
+    for row_index in 0..height {
+        let row_value: Value = rows.entry(row_index as isize)?;
+        let row = RArray::from_value(row_value).ok_or_else(|| {
+            type_error(
+                ruby,
+                format!("matrix[{row_index}] must be an Array of booleans"),
+            )
+        })?;
+        let len = row.len();
+        if row_index == 0 {
+            width = len;
+        } else if len != width {
+            return Err(arg_error(
+                ruby,
+                format!(
+                    "matrix rows must have the same length: row 0 has {width} modules, row {row_index} has {len}"
+                ),
+            ));
+        }
+        for column_index in 0..len {
+            let cell: Value = row.entry(column_index as isize)?;
+            if Qtrue::from_value(cell).is_some() {
+                modules.push(true);
+            } else if Qfalse::from_value(cell).is_some() {
+                modules.push(false);
+            } else {
+                return Err(type_error(
+                    ruby,
+                    format!("matrix[{row_index}][{column_index}] must be true or false"),
+                ));
+            }
+        }
+    }
+    if width == 0 {
+        return Err(arg_error(ruby, "matrix rows must not be empty"));
+    }
+    Ok((width, height, modules))
+}
+
+/// A module grid given as `#` (dark) / `.` (light) ASCII lines.
+fn parse_ascii_grid(ruby: &Ruby, text: &str) -> Result<(usize, usize, Vec<bool>), Error> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut lines: Vec<&str> = text.lines().collect();
+    while lines.last().is_some_and(|line| line.trim().is_empty()) {
+        lines.pop();
+    }
+    if lines.is_empty() {
+        return Err(arg_error(ruby, "the ASCII grid is empty"));
+    }
+    let width = lines[0].trim_end().chars().count();
+    if width == 0 {
+        return Err(arg_error(ruby, "the ASCII grid is empty"));
+    }
+    let mut modules = Vec::with_capacity(width * lines.len());
+    for (index, raw_line) in lines.iter().enumerate() {
+        let number = index + 1;
+        let line = raw_line.trim_end();
+        let mut count = 0usize;
+        for character in line.chars() {
+            match character {
+                '#' => modules.push(true),
+                '.' => modules.push(false),
+                other => {
+                    return Err(arg_error(
+                        ruby,
+                        format!("line {number}: expected '#' or '.', found {other:?}"),
+                    ));
+                }
+            }
+            count += 1;
+        }
+        if count != width {
+            return Err(arg_error(
+                ruby,
+                format!("line {number}: expected {width} modules, got {count}"),
+            ));
+        }
+    }
+    Ok((width, lines.len(), modules))
+}
+
+// ---------------------------------------------------------------------------
 // Eikomatrix::Qr::Code methods
 // ---------------------------------------------------------------------------
 
@@ -921,6 +1081,8 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     qr.define_module_function("make_segments", function!(make_segments, -1))?;
     qr.define_module_function("make_micro_segments", function!(make_micro_segments, -1))?;
     qr.define_module_function("make_rmqr_segments", function!(make_rmqr_segments, -1))?;
+    qr.define_module_function("from_matrix", function!(from_matrix, -1))?;
+    qr.define_module_function("from_ascii", function!(from_ascii, -1))?;
 
     code.define_singleton_method("make", function!(make, -1))?;
     code.define_singleton_method("make_micro", function!(make_micro, -1))?;
@@ -929,6 +1091,8 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     code.define_singleton_method("make_segments", function!(make_segments, -1))?;
     code.define_singleton_method("make_micro_segments", function!(make_micro_segments, -1))?;
     code.define_singleton_method("make_rmqr_segments", function!(make_rmqr_segments, -1))?;
+    code.define_singleton_method("from_matrix", function!(from_matrix, -1))?;
+    code.define_singleton_method("from_ascii", function!(from_ascii, -1))?;
 
     code.define_method("kind", method!(Code::kind, 0))?;
     code.define_method("version", method!(Code::version, 0))?;

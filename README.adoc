@@ -202,6 +202,30 @@ returns the content as an Array of byte values (0-255).
 sequence), `total` (sequence length) and `parity` (the XOR parity byte of
 the complete message).
 
+=== Building a symbol from a module grid
+
+`Eikomatrix::Qr::Code.from_matrix(rows)` builds a `Eikomatrix::Qr::Code` from a
+module grid given as an Array of rows of booleans (`true` = dark), the form
+`#matrix` returns. `Eikomatrix::Qr::Code.from_ascii(text)` takes the ASCII
+grid `#to_ascii` emits (one line per row, `#` dark and `.` light):
+
+[source,ruby]
+----
+code = Eikomatrix::Qr::Code.from_ascii(File.read("symbol.txt"))
+code.kind          # => :qr (or :micro_qr / :rmqr)
+code.version       # => 1
+code.error_level   # => "M"
+code.mask          # => 0
+code.decode.text   # => "HELLO WORLD"
+----
+
+The symbol family, version, error-correction level and mask are read back
+from the grid's format and version information (the crate's
+`QrMatrix::from_matrix` over the `eikomatrix::Matrix` super-model). A grid
+that matches no QR symbol family, or carries no readable format or version
+information, raises `Eikomatrix::Qr::Error`. Malformed input — a row of a
+different length, a character other than `#` or `.` — raises `ArgumentError`.
+
 === Errors
 
 Encoding failures raise `Eikomatrix::Qr::Error` (a `StandardError`) carrying the

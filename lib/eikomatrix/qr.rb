@@ -29,6 +29,15 @@
 #   code = Eikomatrix::Qr.make_segments([Eikomatrix::Qr::Segment.numeric("12345"),
 #                            Eikomatrix::Qr::Segment.byte("HELLO")])
 #
+# A symbol can also be rebuilt from its module grid: Eikomatrix::Qr::Code.from_matrix
+# takes an Array of rows of booleans (as #matrix returns) and
+# Eikomatrix::Qr::Code.from_ascii the "#" / "." ASCII grid #to_ascii emits; the
+# symbol family, version, error-correction level and mask are read back from
+# the grid's format and version information.
+#
+#   code = Eikomatrix::Qr::Code.from_ascii(File.read("symbol.txt"))
+#   code.decode.text  # => the payload
+#
 # The native extension (lib/eikomatrix/qr/qr_ruby) defines these functions and the
 # Eikomatrix::Qr::Code, Eikomatrix::Qr::Decoded, Eikomatrix::Qr::Segment, Eikomatrix::Qr::StructuredAppend and Eikomatrix::Qr::Error
 # classes.
