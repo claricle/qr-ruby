@@ -13,7 +13,10 @@ crate-type = ["cdylib"]
 
 [dependencies]
 magnus = "0.9"
-eikomatrix-qr = "0.1.0"
+# 0.1.1 is the first release carrying the eikomatrix super-model projection
+# (`QrMatrix::from_matrix`).
+eikomatrix = "0.1.0"
+eikomatrix-qr = "0.1.1"
 # rb-sys 0.9.130 has no Rust stable-API implementation for Ruby 4.1 yet;
 # the compiled C fallback keeps Ruby 4.1 builds working (magnus turns the
 # rb-sys default features off). Ruby 3.2-4.0 still use the Rust impls.

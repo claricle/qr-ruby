@@ -77,13 +77,34 @@ dependencies = [
 ]
 
 [[package]]
-name = "eikomatrix-qr"
+name = "eikogram"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4dbbbfe3e305b8ad7723575b08a09571534003103e378cdd0f9af9ec4f2b5ca6"
+
+[[package]]
+name = "eikomatrix"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "460d275e7221fb077b25421f880982b0d1847761b0049cd76c25f6be452db812"
+checksum = "d27ab9806b7ca8459a10c6b97bfc9589351b16fa729492e9df5052b1f5199bbe"
+
+[[package]]
+name = "eikomatrix-qr"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b724053ba1c3e19ff2a24b07e5618e3219db1f59852a29c79c23549fc181f170"
 dependencies = [
+ "eikogram",
+ "eikomatrix",
+ "eikopixel",
  "flate2",
 ]
+
+[[package]]
+name = "eikopixel"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a397d69f9a1d6b4216b8915bacd493c8c61134c7c2111839b2f4ed525963666"
 
 [[package]]
 name = "either"
@@ -206,6 +227,7 @@ dependencies = [
 name = "qr_ruby"
 version = "0.1.0"
 dependencies = [
+ "eikomatrix",
  "eikomatrix-qr",
  "magnus",
  "rb-sys",

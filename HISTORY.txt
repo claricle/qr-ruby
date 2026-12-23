@@ -1,3 +1,14 @@
+=== Unreleased (0.1.5)
+
+* Build a symbol from a module grid: Qr::Code.from_matrix (an Array of
+  rows of booleans, as Qr::Code#matrix returns) and Qr::Code.from_ascii
+  (the "#"/"." ASCII grid Qr::Code#to_ascii emits) read the symbol family,
+  version, error-correction level and mask back from the grid's format
+  and version information via the eikomatrix super-model's
+  QrMatrix::from_matrix.
+* Depend on the published `eikomatrix-qr` crate 0.1.1 (the first release
+  with the eikomatrix super-model projection) and the `eikomatrix` crate.
+
 === 0.1.4 / 2026-12-22
 
 * Expose rMQR (ISO/IEC 23941), Structured Append, FNC1 and model-level
