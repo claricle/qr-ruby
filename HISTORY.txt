@@ -1,5 +1,8 @@
 === Unreleased (0.1.5)
 
+* Declare the qr_ruby extension Ractor-safe (`rb_ext_ractor_safe` in its
+  init): a worker Ractor can call Eikomatrix::Qr's encoding, decoding and
+  projection methods, and run them concurrently.
 * Build a symbol from a module grid: Qr::Code.from_matrix (an Array of
   rows of booleans, as Qr::Code#matrix returns) and Qr::Code.from_ascii
   (the "#"/"." ASCII grid Qr::Code#to_ascii emits) read the symbol family,
