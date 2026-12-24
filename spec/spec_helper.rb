@@ -2,6 +2,8 @@
 
 require "eikomatrix/qr"
 
+require_relative "support/ractor"
+
 SPEC_FIXTURES = File.expand_path("fixtures", __dir__)
 
 RSpec.configure do |config|

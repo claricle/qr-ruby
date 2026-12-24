@@ -1064,8 +1064,28 @@ impl DecodedCode {
 // Extension init
 // ---------------------------------------------------------------------------
 
+/// Declares the extension Ractor-safe.
+///
+/// Every method this extension defines is a pure function over its arguments
+/// or over an immutable, owned Rust struct behind typed data: the crate keeps
+/// no `static`/`OnceLock`/`Mutex`/thread-local state, and a `Code` shares
+/// nothing with any other `Code` (its `QrMatrix` is owned, never handed out
+/// as a shared reference). So a worker Ractor can only touch values it owns
+/// or that the main Ractor made shareable, and marking the extension safe
+/// cannot expose a race.
+///
+/// CRuby gates extension methods behind this flag by default; magnus 0.9 does
+/// not expose `RB_EXT_RACTOR_SAFE`, so the rb-sys binding is called directly.
+/// It has to run before the first `define_method`-family call of the init.
+/// The symbol is in every Ruby this gem supports (it ships since 3.0).
+fn declare_ractor_safe() {
+    unsafe { rb_sys::rb_ext_ractor_safe(true) };
+}
+
 #[magnus::init]
 fn init(ruby: &Ruby) -> Result<(), Error> {
+    declare_ractor_safe();
+
     let eikomatrix = ruby.define_module("Eikomatrix")?;
     let qr = eikomatrix.define_module("Qr")?;
     qr.define_error("Error", ruby.exception_standard_error())?;
