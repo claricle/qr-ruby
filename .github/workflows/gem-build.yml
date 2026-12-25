@@ -37,7 +37,7 @@ jobs:
           supported-ruby-platforms: |
             exclude: [x64-mingw32]
           stable-ruby-versions: |
-            only: [3.2, 3.3, 3.4, 4.0]
+            only: [3.2, 3.3, 3.4, 4.0, 4.1]
 
       # The glibc linux gems are published as -linux-gnu: a bare `-linux`
       # gem also matches a musl host (Gem::Platform#=== treats the unsuffixed
